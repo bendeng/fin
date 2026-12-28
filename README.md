@@ -39,7 +39,7 @@
 ### 启动
 
 ```bash
-cd /Users/ninenongxp/WorkBuddy/fin/custom_index
+cd /Users/ninenongxp/PC/Fin/fin/dev
 bash start.sh          # 一键：检查端口 → 启动服务 → 打开浏览器
 bash stop.sh           # 停止
 ```
@@ -47,9 +47,12 @@ bash stop.sh           # 停止
 等价的原始命令：
 
 ```bash
-python3 serve.py 8765
+python3 dev/serve.py 8765
 # 浏览器打开 http://127.0.0.1:8765/index.html
 ```
+
+> 仓库结构：`index.html` / `presets.json` / `vendor/` 是部署产物（仓库根即站点根），
+> `dev/` 放本地工具（`serve.py` 行情代理、启停脚本、通达信与 Pine 公式、部署脚本），不参与部署。
 
 > **必须用 `serve.py`，不要用 `python3 -m http.server`。**
 > 原因见下方「数据源与容错」：新浪 / 东财 接口不带 CORS 头，浏览器直连必被拦截；
@@ -199,20 +202,26 @@ GitHub Pages / Cloudflare Pages 都**没有 `/api/proxy` 后端**。页面已做
 
 ### 部署到 GitHub Pages
 
+本仓库（`bendeng/fin`）的**仓库根目录就是站点产物**，最简单的方式是直接用 `main` 分支发布：
+
+GitHub 仓库 → `Settings` → `Pages` → Build and deployment
+→ Source 选 **Deploy from a branch** → Branch 选 **`main`**、目录选 **`/ (root)`** → Save
+
+站点地址：`https://bendeng.github.io/fin/`
+
+改动后的发布流程：改完 `index.html` → `git commit` → `git push`，等 1~2 分钟自动生效。
+
+> 仓库已含空文件 `.nojekyll`，禁用 Jekyll 处理，`vendor/` 目录不会被忽略。
+
+如果想用独立的 `gh-pages` 分支（保留 `main` 的开发内容），脚本仍可用：
+
 ```bash
-cd /Users/ninenongxp/WorkBuddy/fin/custom_index
+cd /Users/ninenongxp/PC/Fin/fin/dev
 ./deploy_ghpages.sh 你的仓库名 你的用户名
 # 或交互式：./deploy_ghpages.sh
 ```
 
 脚本会：收集静态产物 → 本地自检 → 初始化 git → 推到 `gh-pages` 分支。
-
-然后在 GitHub 一次性开启 Pages：
-`https://github.com/<用户名>/<仓库>/settings/pages`
-→ Build and deployment → Source 选 **Deploy from a branch**
-→ Branch 选 `gh-pages`，目录选 `/ (root)` → Save
-
-站点地址：`https://<用户名>.github.io/<仓库>`
 
 > 仓库必须**先在 GitHub 上手动创建**（不要勾选 README/.gitignore，保持空仓库）。
 > 推送需要 Personal Access Token 当密码。
@@ -220,6 +229,7 @@ cd /Users/ninenongxp/WorkBuddy/fin/custom_index
 ### 部署到 Cloudflare Pages（国内推荐）
 
 ```bash
+cd /Users/ninenongxp/PC/Fin/fin/dev
 ./deploy_static.sh cloudflare custom-index
 ```
 
@@ -236,13 +246,13 @@ vendor/lightweight-charts.standalone.production.js
 ```
 
 外加一个空的 `.nojekyll`（禁用 Jekyll 处理，避免 vendor 目录被忽略）。
-`serve.py` / `*.sh` / `*.txt` 都不需要上传。
+`dev/serve.py` / `dev/*.sh` / `dev/*.txt` 都不需要上传。
 
 ---
 
 ## 四、通达信公式（直接粘贴）
 
-完整注释版见 **`tdx_formulas.txt`**。核心三段：
+完整注释版见 **`dev/tdx_formulas.txt`**。核心三段：
 
 ### 副图 · 点位差
 
@@ -291,7 +301,7 @@ RMA20:MA(RATIO,20),COLORRED;
 
 ## 五、TradingView（Pine Script）
 
-完整脚本见 **`pine_script.txt`**。
+完整脚本见 **`dev/pine_script.txt`**。
 
 用法：打开 `SSE:000852` 图表 → Pine Editor → 新建 → 粘贴 → 加入图表。副图即合成指数，
 用 `plotcandle()` 画真正的合成蜡烛，**日K/周K/分钟线全部原生支持、实时刷新**。
@@ -359,4 +369,4 @@ B = input("SSE:000905", title="B 指数")
   留着腾讯 3 条 + 新浪 2 条共 5 个源，容错足够。
 - **本地服务启动方式有坑**：`python3 -m http.server 8765 --bind 127.0.0.1`（仅 IPv4）
   会让 Chrome 连不上（它走 IPv6 回环）；**不要加 `--bind`**，用默认双栈监听。
-  但静态服务**不含代理**，新浪源会因 CORS 失效 —— 请统一用 `python3 serve.py 8765`。
+  但静态服务**不含代理**，新浪源会因 CORS 失效 —— 请统一用 `python3 dev/serve.py 8765`。

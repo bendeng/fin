@@ -1,0 +1,4 @@
+.DS_Store
+*.log
+dev/.serve.pid
+dev/.serve.log

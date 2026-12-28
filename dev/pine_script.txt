@@ -1,0 +1,109 @@
+//@version=5
+indicator("自定义指数 · 指数算术组合", shorttitle="自定义指数", overlay=false, precision=2)
+
+// ============================================================================
+// 把两个指数做算术组合，得到一条自己的指数序列
+//
+// 换指数：改下面两个 ticker 即可
+//   中证1000 = SSE:000852      中证500 = SSE:000905
+//   沪深300  = SSE:000300      上证50  = SSE:000016
+//   创业板指 = SZSE:399006     深证成指= SZSE:399001
+//   科创50   = SSE:000688      深证100 = SZSE:399330
+//
+// 用法：打开任一成分指数的图表 → Pine Editor → 新建 → 粘贴本脚本 → 加入图表
+//       副图即为合成指数，可切任意周期（含分钟线），实时刷新。
+// ============================================================================
+
+A = input("SSE:000852", title="A 指数")
+B = input("SSE:000905", title="B 指数")
+mode = input.string("比价指数", title="合成方式", options=["点位差", "比价指数", "归一化差"])
+maLen = input.int(20, title="均线周期", minval=1)
+showMa = input.bool(true, title="显示均线")
+
+// ---------------------------------------------------------------------------
+// 取两个指数在「当前图表周期」上的 OHLC
+// request.security 跟随 timeframe.period → 切周期时自动跟随
+// ---------------------------------------------------------------------------
+[ao, ah, al, ac] = request.security(A, timeframe.period, [open, high, low, close])
+[bo, bh, bl, bc] = request.security(B, timeframe.period, [open, high, low, close])
+
+// ---------------------------------------------------------------------------
+// 基准值：取合成区间第一根作为归一化基准
+// 做法：用 security 取「第一个非空值」——通过 ta.valuewhen 抓首根
+// ---------------------------------------------------------------------------
+baseA = request.security(A, timeframe.period, ta.valuewhen(true, close, 0))
+baseB = request.security(B, timeframe.period, ta.valuewhen(true, close, 0))
+
+// --- 点位差 A − B ---
+diffO = ao - bo
+diffC = ac - bc
+diffH = ah - bh
+diffL = al - bl
+
+// --- 比价指数 (A/B) ÷ (A0/B0) × 100 ---
+rBase = baseA / baseB
+rO = (ao / bo) / rBase * 100
+rC = (ac / bc) / rBase * 100
+rH = (ah / bl) / rBase * 100
+rL = (al / bh) / rBase * 100
+
+// --- 归一化差 A/A0×100 − B/B0×100 ---
+nO = ao / baseA * 100 - bo / baseB * 100
+nC = ac / baseA * 100 - bc / baseB * 100
+nH = ah / baseA * 100 - bl / baseB * 100
+nL = al / baseA * 100 - bh / baseB * 100
+
+useRatio = mode == "比价指数"
+useNorm  = mode == "归一化差"
+
+o = useRatio ? rO : useNorm ? nO : diffO
+h = useRatio ? rH : useNorm ? nH : diffH
+l = useRatio ? rL : useNorm ? nL : diffL
+c = useRatio ? rC : useNorm ? nC : diffC
+
+// 保证 K 线合法：高 ≥ max(开,收)，低 ≤ min(开,收)
+h := math.max(h, math.max(o, c))
+l := math.min(l, math.min(o, c))
+
+// ---------------------------------------------------------------------------
+// 画合成蜡烛（plotcandle 支持自定义 OHLC）
+// ---------------------------------------------------------------------------
+up   = c >= o
+body = up ? #f0475e : #12b886      // A股习惯：红涨绿跌
+plotcandle(o, h, l, c,
+     title     = "合成指数",
+     color     = body,
+     wickcolor = body,
+     bordercolor = body)
+
+// --- 均线 ---
+ma1 = ta.sma(c, maLen)
+ma2 = ta.sma(c, maLen * 3)
+plot(showMa ? ma1 : na, title = "MA" + str.tostring(maLen), color = #4c8dff, linewidth = 1)
+plot(showMa ? ma2 : na, title = "MA" + str.tostring(maLen * 3), color = #f0a020, linewidth = 1)
+
+// --- 基准线 ---
+hline(mode == "比价指数" ? 100 : 0, title = "基准", color = color.new(color.gray, 60), linestyle = hline.style_dashed)
+
+// --- 信号：比价/归一差上穿下穿均线 = 风格切换 ---
+crossUp = ta.crossover(c, ma1)
+crossDn = ta.crossunder(c, ma1)
+plotshape(crossUp, title = "上穿", style = shape.triangleup,   location = location.bottom, color = #f0475e, size = size.tiny)
+plotshape(crossDn, title = "下穿", style = shape.triangledown, location = location.top,    color = #12b886, size = size.tiny)
+
+// --- 实时读数面板 ---
+var table tb = table.new(position.top_right, 2, 5, border_width = 1)
+if barstate.islast
+    prev = nz(c[1], c)
+    pct  = (c - prev) / math.abs(prev) * 100
+    col  = pct >= 0 ? #f0475e : #12b886
+    table.cell(tb, 0, 0, A, text_color = color.white, text_size = size.small, bgcolor = #1c212c)
+    table.cell(tb, 1, 0, B, text_color = color.white, text_size = size.small, bgcolor = #1c212c)
+    table.cell(tb, 0, 1, "合成值", text_color = color.gray, text_size = size.small, bgcolor = #151922)
+    table.cell(tb, 1, 1, str.tostring(c, "#.##"), text_color = col, text_size = size.small, bgcolor = #151922)
+    table.cell(tb, 0, 2, "涨跌", text_color = color.gray, text_size = size.small, bgcolor = #151922)
+    table.cell(tb, 1, 2, str.tostring(pct, "#.##") + "%", text_color = col, text_size = size.small, bgcolor = #151922)
+    table.cell(tb, 0, 3, "A 现价", text_color = color.gray, text_size = size.small, bgcolor = #151922)
+    table.cell(tb, 1, 3, str.tostring(ac, format.mintick), text_color = color.white, text_size = size.small, bgcolor = #151922)
+    table.cell(tb, 0, 4, "B 现价", text_color = color.gray, text_size = size.small, bgcolor = #151922)
+    table.cell(tb, 1, 4, str.tostring(bc, format.mintick), text_color = color.white, text_size = size.small, bgcolor = #151922)
