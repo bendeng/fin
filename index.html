@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>自定义指数工作台 · 指数算术组合</title>
+<script src="./vendor/lightweight-charts.standalone.production.js"></script>
+<style>
+  :root{
+    --bg:#0d0f14; --panel:#151922; --panel2:#1c212c; --line:#252b38;
+    --txt:#e6e9f0; --dim:#8b93a7; --red:#f0475e; --green:#12b886;
+    --blue:#4c8dff; --amber:#f0a020; --accent:#7c5cff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--txt);font:13px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{display:flex;height:100vh;overflow:hidden}
+
+  aside{width:290px;flex:0 0 290px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow-y:auto}
+  .brand{padding:16px 18px 14px;border-bottom:1px solid var(--line)}
+  .brand h1{font-size:14px;font-weight:600;letter-spacing:.3px}
+  .brand p{font-size:11px;color:var(--dim);margin-top:4px;line-height:1.6}
+  .sect{padding:14px 18px;border-bottom:1px solid var(--line)}
+  .sect h2{font-size:11px;color:var(--dim);font-weight:600;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:10px}
+  label{display:block;font-size:11px;color:var(--dim);margin-bottom:5px}
+  .row{display:flex;gap:8px;margin-bottom:10px}
+  .row>div{flex:1;min-width:0}
+  input,select{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:6px;padding:7px 9px;font-size:12px;font-family:inherit;outline:none}
+  input:focus,select:focus{border-color:var(--accent)}
+  select{cursor:pointer}
+  .seg{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .seg button{flex:1;background:none;border:none;color:var(--dim);padding:7px 0;font-size:12px;cursor:pointer;font-family:inherit;border-right:1px solid var(--line)}
+  .seg button:last-child{border-right:none}
+  .seg button.on{background:var(--accent);color:#fff;font-weight:500}
+  .btn{width:100%;background:var(--accent);border:none;color:#fff;padding:9px;border-radius:6px;font-size:12px;font-weight:500;cursor:pointer;font-family:inherit}
+  .btn:hover{filter:brightness(1.12)}
+  .btn.ghost{background:var(--panel2);border:1px solid var(--line);color:var(--txt)}
+  .btn.sm{padding:6px;font-size:11px}
+  .btnrow{display:flex;gap:8px;margin-top:8px}
+  .presets{display:flex;flex-direction:column;gap:6px}
+  .preset{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:11.5px;color:var(--dim);cursor:pointer;line-height:1.4}
+  .preset:hover{border-color:var(--accent);color:var(--txt)}
+  .preset.on{border-color:var(--accent);color:var(--txt);background:rgba(124,92,255,.09)}
+  .preset{position:relative}
+  .px{position:absolute;right:8px;top:50%;transform:translateY(-50%);color:var(--dim);
+      font-size:13px;line-height:1;padding:3px 6px;border-radius:4px;cursor:pointer;opacity:.55}
+  .px:hover{color:#ffb3bd;background:rgba(240,71,94,.16);opacity:1}
+  .tip{font-size:10.5px;color:var(--dim);line-height:1.65;margin-top:8px}
+  .tip b{color:#a9b2c5;font-weight:500}
+  .chk{display:block;margin-top:11px;font-size:11px;color:var(--dim);line-height:1.55;cursor:pointer;user-select:none}
+  .chk input{width:auto;margin:0;padding:0;accent-color:var(--accent);cursor:pointer;vertical-align:-1px}
+  .chk span{display:block;margin-top:5px;padding-left:17px}
+  .chk b{color:#a9b2c5;font-weight:500}
+
+  main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+  .topbar{display:flex;align-items:center;gap:18px;padding:11px 20px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+  .stat{display:flex;flex-direction:column;gap:1px;min-width:0}
+  .stat .k{font-size:10.5px;color:var(--dim);letter-spacing:.4px;white-space:nowrap}
+  .stat .v{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .stat .v small{font-size:11px;font-weight:400;color:var(--dim);margin-left:3px}
+  .sep{width:1px;height:34px;background:var(--line)}
+  .spacer{flex:1}
+  .live{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--dim);white-space:nowrap}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 1.6s infinite}
+  .dot.off{background:var(--dim);animation:none}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+  .chartbox{flex:1;position:relative;min-height:120px}
+  #chart{position:absolute;inset:0}
+  .subchart{height:190px;position:relative;border-top:1px solid var(--line);flex:0 0 190px}
+  #sub{position:absolute;inset:0}
+  .tabs{display:flex;gap:2px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--panel);flex:0 0 auto}
+  .tabs button{background:none;border:none;color:var(--dim);padding:9px 14px;font-size:12px;cursor:pointer;font-family:inherit;border-bottom:2px solid transparent}
+  .tabs button.on{color:var(--txt);border-bottom-color:var(--accent)}
+  .tblwrap{flex:1;overflow-y:auto;min-height:0}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th{position:sticky;top:0;background:var(--panel);color:var(--dim);font-weight:500;font-size:11px;text-align:right;padding:7px 12px;border-bottom:1px solid var(--line);z-index:1}
+  th:first-child,td:first-child{text-align:left}
+  td{padding:6px 12px;text-align:right;font-size:12px;border-bottom:1px solid rgba(37,43,56,.55)}
+  tr:hover td{background:rgba(124,92,255,.06)}
+  .up{color:var(--red)} .down{color:var(--green)}
+  .hide{display:none!important}
+  .banner{background:rgba(240,71,94,.1);border:1px solid rgba(240,71,94,.3);color:#ffb3bd;padding:8px 12px;border-radius:6px;font-size:11.5px;margin-bottom:10px;display:none}
+  .legend{position:absolute;top:8px;left:12px;z-index:3;font-size:11px;color:var(--dim);pointer-events:none;line-height:1.7}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:middle}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <aside>
+    <div class="brand">
+      <h1>自定义指数工作台</h1>
+      <p>把两个指数做算术组合，得到一条属于你自己的指数序列。可看实时值、日K / 周K / 月K / 分时。</p>
+    </div>
+
+    <div class="sect">
+      <h2>成分</h2>
+      <div class="row">
+        <div><label>A 指数代码</label><input id="codeA" value="sh000852" /></div>
+        <div><label>B 指数代码</label><input id="codeB" value="sh000905" /></div>
+      </div>
+      <div class="row">
+        <div><label>A 名称</label><input id="nameA" value="中证1000" /></div>
+        <div><label>B 名称</label><input id="nameB" value="中证500" /></div>
+      </div>
+      <div class="banner" id="err"></div>
+      <button class="btn" id="load">载入并计算</button>
+    </div>
+
+    <div class="sect">
+      <h2>合成方式</h2>
+      <select id="mode">
+        <option value="ratio" selected>比价指数　(A÷B) ÷ (A₀÷B₀) × 100</option>
+        <option value="diff">点位差　A − B</option>
+        <option value="norm">归一化差　A÷A₀×100 − B÷B₀×100</option>
+      </select>
+      <div class="tip" id="modeTip"></div>
+    </div>
+
+    <div class="sect">
+      <h2>图表周期</h2>
+      <div class="seg" id="period">
+        <button data-p="day" class="on">日K</button>
+        <button data-p="week">周K</button>
+        <button data-p="month">月K</button>
+        <button data-p="min">分时</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="align" checked>
+        <span><b>对齐历史区间</b>　切周期只改粒度，不改时间跨度<br>
+        （关掉可看到周K/月K 的完整长历史，起点会回溯到 2014–2015 年）</span></label>
+      <div class="tip">日 / 周 / 月 K 由两成分指数各自同周期 OHLC 合成；分时为当日逐分钟曲线（以昨收为基准）。<br><b>三种周期共用同一个基准日</b>，所以实时值在日K / 周K / 月K 下完全一致。<br>
+      ⚠ <b>点位差是原始点数差</b>，量级随历史区间放大：完整历史下 2015 年小盘股疯牛时中证1000 曾比中证500 高 <b>3400 点</b>（周K 2015-06-12），而近三年该差值始终在 ±600 内。点位差看趋势请优先用<b>比价指数</b>。</div>
+    </div>
+
+    <div class="sect">
+      <h2>常用组合</h2>
+      <div class="presets" id="presets"></div>
+      <div class="btnrow" style="margin-top:9px">
+        <button class="btn ghost sm" id="save" style="width:auto;padding:6px 12px">保存当前组合</button>
+      </div>
+      <div class="tip">保存后写入浏览器本地存储，刷新不丢。自定义项右上角 × 可删除。</div>
+    </div>
+
+    <div class="sect" style="border-bottom:none">
+      <h2>输出</h2>
+      <div class="btnrow">
+        <button class="btn ghost sm" id="csv">导出 CSV</button>
+        <button class="btn ghost sm" id="copy">复制序列</button>
+        <button class="btn ghost sm" id="share">复制链接</button>
+      </div>
+      <div class="tip">导出的是合成指数自身的 OHLC 序列，可直接喂给回测 / 选股脚本。<br>
+      「复制链接」把当前 A/B、合成方式、周期写进地址栏，粘到书签或发给别人即可复现同一张图。</div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <div class="stat">
+        <span class="k" id="lblName">合成指数</span>
+        <span class="v" id="vNow">—</span>
+      </div>
+      <div class="stat">
+        <span class="k">今日涨跌</span>
+        <span class="v" id="vChg">—</span>
+      </div>
+      <div class="sep"></div>
+      <div class="stat"><span class="k" id="lblA">A</span><span class="v" id="vA">—</span></div>
+      <div class="stat"><span class="k" id="lblB">B</span><span class="v" id="vB">—</span></div>
+      <div class="sep"></div>
+      <div class="stat"><span class="k">基准日</span><span class="v" id="vBase" style="font-size:14px">—</span></div>
+      <div class="stat"><span class="k">覆盖区间</span><span class="v" id="vRange" style="font-size:13px">—</span></div>
+      <div class="stat"><span class="k">数据源</span><span class="v" id="vSrc" style="font-size:13px">—</span></div>
+      <div class="spacer"></div>
+      <div class="live"><span class="dot" id="dot"></span><span id="liveTxt">连接中…</span></div>
+      <button class="btn ghost sm" id="pause" style="width:auto;padding:6px 14px">暂停</button>
+    </div>
+
+    <div class="tabs" id="tabs">
+      <button data-t="kline" class="on">合成指数 + MACD</button>
+      <button data-t="cmp">成分对比（各自=100）</button>
+      <button data-t="table">数据表</button>
+    </div>
+
+    <div class="chartbox">
+      <div class="legend" id="legend"></div>
+      <div id="chart"></div>
+    </div>
+    <div class="subchart" id="subWrap"><div id="sub"></div></div>
+
+    <div class="tblwrap hide" id="tblWrap">
+      <table><thead><tr><th>日期</th><th>开</th><th>高</th><th>低</th><th>收</th><th>涨跌</th></tr></thead><tbody id="tbody"></tbody></table>
+    </div>
+  </main>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const F2=new Intl.NumberFormat('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmt=v=>v==null||isNaN(v)?'—':F2.format(v);
+const sign=v=>(v>0?'+':'')+fmt(v);
+const cls=v=>v>0?'up':v<0?'down':'';
+
+let A=null,B=null,mode='ratio',period='day',tab='kline',timer=null,paused=false;
+let lastBars=[],anchor={date:null,a:null,b:null},rawA=null,rawB=null;
+
+/* ================= 数据获取 =================
+   多源回退链 + 本地代理层
+   ---------------------------------------------------------------
+   为什么必须有代理层：
+   · 新浪 / 东财 均不返回 Access-Control-Allow-Origin，
+     浏览器直连必然 "Failed to fetch"（只有腾讯备用站带 CORS 头）。
+   · 腾讯主站 web.ifzq.gtimg.cn 对本机 IP 持续 501 WAF（加 UA/Referer 无效）。
+   代理把跨域变同源，让 4 个源真正都能用；代理不可用时（如 file:// 直开）
+   自动退回浏览器直连。
+   ---------------------------------------------------------------
+   关键约束：A、B 必须取自【同一个源】。不同源的周K/月K 日期标签口径
+   可能差一天（腾讯按周五、新浪按周四标记），合成时按日期配对会错位。
+   ============================================= */
+const K_LIMIT={day:900,week:600,month:400};
+const K_CACHE=new Map();          // src|code|period -> {rows,ts}
+const K_TTL=5*60*1000;            // K线缓存 5 分钟
+let Q_CACHE={ts:0,data:null};
+const Q_TTL=2500;                 // 实时报价缓存 2.5 秒（轮询间隔 3 秒）
+
+// 新浪周期 → scale（分钟数）：日 240 / 周 1200 / 月 7200
+const SINA_SCALE={day:240,week:1200,month:7200};
+
+/* ---- 代理通道 ----
+   本地 serve.py 提供 /api/proxy，把跨域变同源。
+   但 GitHub Pages / 纯静态托管没有这个接口——若还傻等它 404，
+   每个请求都会白白多跑一趟（实测约占总请求 44%）。
+   所以改成【主动探测一次】：启动时打一个探测请求，
+   成功就用代理，失败就全程直连，不再重复试错。
+   ---------------------------------------------- */
+const PROXY_BASE='api/proxy?url=';
+// null=尚未探测，true/false=探测结论
+let PROXY_OK=null;
+
+function proxyUrl(u,gbk){
+  return PROXY_BASE+encodeURIComponent(u)+(gbk?'&charset=gbk':'');
+}
+
+// 探测代理是否存在：返回 true 表示 /api/proxy 可用
+async function probeProxy(){
+  if(PROXY_OK!==null) return PROXY_OK;
+  if(location.protocol==='file:'){ PROXY_OK=false; return false; }
+  try{
+    // 用一个必定存在、上游极快的地址探活；代理本身返回 4xx/5xx 也算「代理在」
+    const r=await fetch('api/health',{cache:'no-store'});
+    PROXY_OK = r.ok || (r.status!==404 && r.status!==405);
+  }catch(e){ PROXY_OK=false; }
+  return PROXY_OK;
+}
+
+// 先代理、后直连；两条路都失败才算这个源不可用
+async function reqText(u,gbk){
+  const tries=[];
+  if(await probeProxy()){
+    try{
+      const r=await fetch(proxyUrl(u,gbk),{cache:'no-store'});
+      if(!r.ok) throw new Error('代理HTTP '+r.status);
+      // 代理已把 GBK 转成 UTF-8
+      const s=gbk?new TextDecoder('utf-8').decode(await r.arrayBuffer()):await r.text();
+      if(s&&s.length>2) return s;
+      tries.push('代理返回空');
+    }catch(e){ tries.push('代理 '+e.message); }
+  }
+  try{
+    const r=await fetch(u,{cache:'no-store'});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    if(gbk) return new TextDecoder('gbk').decode(await r.arrayBuffer());
+    return await r.text();
+  }catch(e){ tries.push('直连 '+e.message); }
+  throw new Error(tries.join('；'));
+}
+async function reqJson(u){
+  const t=await reqText(u,false);
+  try{ return JSON.parse(t); }
+  catch(e){ throw new Error('JSON 解析失败（上游可能返回错误页）'); }
+}
+
+/* ---- JSONP 通道（绕过 CORS） ----
+   新浪系接口不返回 Access-Control-Allow-Origin，fetch 必然 Failed to fetch。
+   但它支持 jsonp 形式：/var%20_=/ 返回 `var _=[...]`。
+   用 <script> 标签加载即可跨域执行，_ 就是数据本身。
+   适用于 GitHub Pages 等无后端代理的纯静态托管场景。
+   ------------------------------------------ */
+let jsonpSeq=0;
+function jsonpLoad(url,varName){
+  return new Promise((resolve,reject)=>{
+    const s=document.createElement('script');
+    const id='__jsonp_'+(++jsonpSeq);
+    s.id=id;
+    s.src=url;
+    // 回调变量名固定为下划线，取完即删
+    const cleanup=()=>{ try{delete window[varName];}catch(e){window[varName]=undefined;} s.remove(); };
+    const timer=setTimeout(()=>{ cleanup(); reject(new Error('JSONP 超时')); },15000);
+    s.onload=()=>{
+      clearTimeout(timer);
+      const data=window[varName];
+      cleanup();
+      if(data==null) reject(new Error('JSONP 未返回数据'));
+      else resolve(data);
+    };
+    s.onerror=()=>{ clearTimeout(timer); cleanup(); reject(new Error('JSONP 加载失败')); };
+    document.head.appendChild(s);
+  });
+}
+
+const K_SOURCES=[
+  {
+    name:'腾讯备用站',
+    url:(code,per,n)=>`https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?param=${code},${per},,,${n},qfq`,
+    pick:(j,code,per)=>{
+      const d=j&&j.data&&j.data[code];
+      const arr=d&&(d[per]||d[per+'qfq']);
+      if(!arr||!arr.length) return null;
+      return arr.map(r=>({t:r[0],o:+r[1],c:+r[2],h:+r[3],l:+r[4],v:+r[5]}));
+    }
+  },
+  {
+    // 同一份数据换个 host 就能绕过 WAF：
+    // 实测 web.ifzq.gtimg.cn/appstock/app/fqkline/get 对本机 IP 持续 501，
+    // 而 ifzq.gtimg.cn/appstock/app/fqkline/get 正常返回。
+    name:'腾讯主站',
+    url:(code,per,n)=>`https://ifzq.gtimg.cn/appstock/app/fqkline/get?param=${code},${per},,,${n},qfq`,
+    pick:(j,code,per)=>{
+      const d=j&&j.data&&j.data[code];
+      const arr=d&&(d[per]||d[per+'qfq']);
+      if(!arr||!arr.length) return null;
+      return arr.map(r=>({t:r[0],o:+r[1],c:+r[2],h:+r[3],l:+r[4],v:+r[5]}));
+    }
+  },
+  {
+    // web.ifzq.gtimg.cn 的 appstock/app/fqkline 路径对本机 IP 持续 501 WAF，
+    // 且 ifzqgtimg 路径返回 No dispatch。用 qt.gtimg.cn 备用 host。
+    name:'腾讯主站B',
+    url:(code,per,n)=>`https://qt.gtimg.cn/ifzqgtimg/appstock/app/newfqkline/get?param=${code},${per},,,${n},qfq`,
+    pick:(j,code,per)=>{
+      const d=j&&j.data&&j.data[code];
+      const arr=d&&(d[per]||d[per+'qfq']);
+      if(!arr||!arr.length) return null;
+      return arr.map(r=>({t:r[0],o:+r[1],c:+r[2],h:+r[3],l:+r[4],v:+r[5]}));
+    }
+  },
+  {
+    // 新浪财经：jsonp 形式，script 标签加载（无 CORS 也能取数）
+    name:'新浪财经',
+    url:(code,per,n)=>`https://quotes.sina.cn/cn/api/jsonp_v2.php/var%20_=/CN_MarketDataService.getKLineData?symbol=${code}&scale=${SINA_SCALE[per]}&ma=no&datalen=${n}`,
+    jsonp:true,
+    pick:(j)=>{
+      if(!Array.isArray(j)||!j.length) return null;
+      return j.map(r=>({t:r.day,o:+r.open,c:+r.close,h:+r.high,l:+r.low,v:+r.volume}));
+    }
+  }
+];
+
+async function fetchKFrom(src,code,per){
+  const key=src.name+'|'+code+'|'+per;
+  const hit=K_CACHE.get(key);
+  if(hit&&Date.now()-hit.ts<K_TTL) return hit.rows;
+  const n=K_LIMIT[per];
+  const u=src.url(code,per,n);
+  if(!u) throw new Error('不支持的代码格式');
+  let j;
+  try{
+    if(src.jsonp){
+      // script 标签加载：跨域可用（绕过 CORS），是纯静态托管下新浪源的唯一通路
+      if(await probeProxy()){
+        // 有代理时代理已解决跨域，直接 fetch 原始 JSON 接口（更快更稳）
+        const j2=await reqJson(`https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/CN_MarketData.getKLineData?symbol=${code}&scale=${SINA_SCALE[per]}&ma=no&datalen=${n}`);
+        j=j2;
+      }else{
+        j=await jsonpLoad(u,'_');
+      }
+    }else{
+      j=await reqJson(u);
+    }
+  }catch(e){
+    throw new Error(src.name+'：'+e.message);
+  }
+  const rows=src.pick(j,code,per);
+  if(!rows||!rows.length) throw new Error(src.name+'：'+per+'K 数据为空');
+  K_CACHE.set(key,{rows,ts:Date.now()});
+  return rows;
+}
+
+// A、B 必须同源。逐源尝试，整对成功才采用该源。
+// 优先复用上次成功的源：日K 与周K 若来自不同源，历史长度/边界标签可能有细微差异。
+let K_PREF=null;
+async function fetchKPair(codeA,codeB,per){
+  const errs=[];
+  const order=K_PREF?[K_PREF,...K_SOURCES.filter(s=>s.name!==K_PREF.name)]:K_SOURCES;
+  for(const src of order){
+    try{
+      const [a,b]=await Promise.all([fetchKFrom(src,codeA,per),fetchKFrom(src,codeB,per)]);
+      K_PREF=src;
+      return {a,b,src:src.name};
+    }catch(e){ errs.push(String((e&&e.message)||e)); }
+  }
+  throw new Error('全部行情源不可用 → '+errs.join('；'));
+}
+
+async function fetchQuotes(codes){
+  if(Q_CACHE.data&&Date.now()-Q_CACHE.ts<Q_TTL) return Q_CACHE.data;
+  const hosts=['https://qt.gtimg.cn/q=','https://sqt.gtimg.cn/q=','https://web.sqt.gtimg.cn/q='];
+  let txt=null,errs=[];
+  for(const h of hosts){
+    try{
+      const s=await reqText(h+codes.join(','),true);
+      if(s&&s.indexOf('v_')>=0){ txt=s; break; }
+      errs.push(h+' 返回异常');
+    }catch(e){ errs.push(h+' '+e.message); }
+  }
+  if(txt==null) throw new Error('实时报价请求失败（'+errs.join('；')+'）');
+  const out={}; const re=/v_([a-z0-9_]+)="([^"]*)"/g; let m;
+  while((m=re.exec(txt))){
+    const f=m[2].split('~');
+    out[m[1]]={name:f[1],code:f[2],price:+f[3],prev:+f[4],open:+f[5],vol:+f[6],time:f[30],chg:+f[31],chgp:+f[32],high:+f[33],low:+f[34]};
+  }
+  if(!Object.keys(out).length) throw new Error('实时报价解析为空');
+  Q_CACHE={ts:Date.now(),data:out};
+  return out;
+}
+
+async function fetchMinutes(code){
+  const hosts=[
+    'https://web.ifzq.gtimg.cn/appstock/app/minute/query?code=',
+    'https://ifzq.gtimg.cn/appstock/app/minute/query?code='
+  ];
+  let j=null,errs=[];
+  for(const h of hosts){
+    try{
+      const jj=await reqJson(h+code);
+      if(jj&&jj.data&&jj.data[code]&&jj.data[code].data){ j=jj; break; }
+      errs.push(h+' 数据为空');
+    }catch(e){ errs.push(h+' '+e.message); }
+  }
+  if(!j) throw new Error('分时数据请求失败（'+errs.join('；')+'）');
+  const d=j.data[code].data;
+  return {date:d.date, rows:d.data.map(s=>{const p=s.split(' ');return {t:p[0],c:+p[1],v:+p[2]};})};
+}
+
+/* ================= 合成 =================
+   三种模式共用同一基准 (anchor.a / anchor.b)，保证日K/周K/月K 实时值一致
+   ============================================= */
+function compose(aRows,bRows,m){
+  const bm=new Map(bRows.map(r=>[r.t,r]));
+  const pairs=[];
+  for(const r of aRows){ const o=bm.get(r.t); if(o) pairs.push([r,o]); }
+  if(!pairs.length) return [];
+  const A0=anchor.a,B0=anchor.b;
+  const out=pairs.map(([a,b])=>{
+    let o,h,l,c;
+    if(m==='diff'){
+      o=a.o-b.o; c=a.c-b.c; h=a.h-b.h; l=a.l-b.l;
+    }else if(m==='ratio'){
+      const r0=A0/B0;
+      o=(a.o/b.o)/r0*100; c=(a.c/b.c)/r0*100;
+      h=(a.h/b.h)/r0*100; l=(a.l/b.l)/r0*100;
+    }else{
+      o=a.o/A0*100-b.o/B0*100; c=a.c/A0*100-b.c/B0*100;
+      h=a.h/A0*100-b.h/B0*100; l=a.l/A0*100-b.l/B0*100;
+    }
+    h=Math.max(h,o,c); l=Math.min(l,o,c);
+    return {t:a.t,o,h,l,c,ac:a.c,bc:b.c};
+  });
+  return out;
+}
+
+/* 以给定基准价计算实时合成值 */
+function synthNow(pa,pb){
+  if(mode==='diff') return pa-pb;
+  if(mode==='ratio') return (pa/pb)/(anchor.a/anchor.b)*100;
+  return pa/anchor.a*100-pb/anchor.b*100;
+}
+
+const MODE_TIP={
+  ratio:'<b>比价指数</b>：把 A/B 的比价以基准日为 100 重基。上涨 = A 相对 B 走强。跨周期数值一致，可直接当相对强弱看。',
+  diff:'<b>点位差</b>：A 减 B 的原始点数。直观，但受两者基期与点位量级影响，趋势含义弱于比价。',
+  norm:'<b>归一化差</b>：两者各自从 100 起算后的差，单位是百分点。等价于「区间累计涨跌之差」。'
+};
+const MODE_LABEL={ratio:'比价指数',diff:'点位差',norm:'归一化差'};
+
+/* ================= 图表 ================= */
+let chart=null,sub=null,sC=null,sMA=null,sA=null,sB=null,sHist=null,sDif=null,sDea=null;
+
+function initChart(){
+  chart=LightweightCharts.createChart($('chart'),{
+    layout:{background:{type:'solid',color:'#0d0f14'},textColor:'#8b93a7',fontSize:11},
+    grid:{vertLines:{color:'#1b2029'},horzLines:{color:'#1b2029'}},
+    rightPriceScale:{borderColor:'#252b38',scaleMargins:{top:.1,bottom:.1}},
+    timeScale:{borderColor:'#252b38',timeVisible:false,secondsVisible:false},
+    crosshair:{mode:LightweightCharts.CrosshairMode.Normal,
+      vertLine:{color:'#4c8dff',width:1,style:2,labelBackgroundColor:'#2b3240'},
+      horzLine:{color:'#4c8dff',width:1,style:2,labelBackgroundColor:'#2b3240'}},
+    localization:{locale:'zh-CN'}
+  });
+  sub=LightweightCharts.createChart($('sub'),{
+    layout:{background:{type:'solid',color:'#12151c'},textColor:'#8b93a7',fontSize:11},
+    grid:{vertLines:{color:'#1b2029'},horzLines:{color:'#1b2029'}},
+    rightPriceScale:{borderColor:'#252b38',scaleMargins:{top:.15,bottom:.05}},
+    timeScale:{borderColor:'#252b38',timeVisible:false,secondsVisible:false},
+    crosshair:{mode:LightweightCharts.CrosshairMode.Normal}
+  });
+  buildSeries();
+  bindSync();
+}
+
+/* ===== 主图 ↔ 副图 联动 =====
+   两个 chart 各自一条 timeScale，默认互不相干：缩放/拖动主图时 MACD 副图纹丝不动。
+   这里做双向绑定：
+     · 时间窗（visibleLogicalRange）互推 → 缩放、平移、滚轮全部跟随
+     · 十字光标互推 → 鼠标停在主图，副图 MACD 同步显示同一根 K 线
+   lastSig 用于识别「自己推过去的回声」，避免 A→B→A 死循环。
+*/
+let syncLock=false, lastFrom=null, lastTo=null, lastXMain=null, lastXSub=null;
+let viewRange=null;
+let macdHist=[],macdDif=[],macdDea=[],macdTimeIdx=new Map();
+
+function bindSync(){
+  const visible=(el)=>el.offsetParent!==null;
+  const near=(a,b)=>a!=null&&b!=null&&Math.abs(a-b)<1e-3;
+
+  // 双向绑定时间窗：缩放 / 平移 / 滚轮全部跟随
+  const link=(src,dst)=>{
+    src.timeScale().subscribeVisibleLogicalRangeChange(r=>{
+      if(!r||syncLock) return;
+      if(near(r.from,lastFrom)&&near(r.to,lastTo)) return;   // 自己推过去的回声，忽略
+      viewRange={from:r.from,to:r.to};                        // 记住用户视野，供切 tab 时恢复
+      if(!visible(dst)) return;                               // 目标隐藏时不推
+      syncLock=true;
+      try{ dst.timeScale().setVisibleLogicalRange({from:r.from,to:r.to}); }catch(e){}
+      syncLock=false;
+      lastFrom=r.from; lastTo=r.to;
+    });
+  };
+  link(chart,sub); link(sub,chart);
+
+  // —— 十字光标：主图 → 副图 ——
+  // 注意1：setCrosshairPosition 只画线，不回调 subscribeCrosshairMove，所以不会形成回环。
+  // 注意2：第二个参数必须是「时间」，传索引画不出线（实测）。
+  // 注意3：各自维护 lastX*，避免"同一根K线"被误判成回声。
+  chart.subscribeCrosshairMove(p=>{
+    if(!p||p.time===undefined){
+      if(lastXMain!==null){ lastXMain=null; try{sub.clearCrosshairPosition();}catch(e){} }
+      return;
+    }
+    if(p.time===lastXMain) return;
+    lastXMain=p.time;
+    const i=macdTimeIdx.get(p.time);
+    if(i===undefined||!visible(sub)) return;
+    try{ sub.setCrosshairPosition(macdHist[i],p.time,sHist); }catch(e){}
+  });
+  // —— 十字光标：副图 → 主图 ——
+  sub.subscribeCrosshairMove(p=>{
+    if(!p||p.time===undefined){
+      if(lastXSub!==null){ lastXSub=null; try{chart.clearCrosshairPosition();}catch(e){} }
+      return;
+    }
+    if(p.time===lastXSub) return;
+    lastXSub=p.time;
+    const i=macdTimeIdx.get(p.time);
+    if(i===undefined||!visible(chart)) return;
+    try{ chart.setCrosshairPosition(lastBars[i].c,p.time,sC); }catch(e){}
+  });
+}
+
+function buildSeries(){
+  if(sC) chart.removeSeries(sC);
+  sC=chart.addSeries(LightweightCharts.CandlestickSeries,{
+    upColor:'#f0475e',downColor:'#12b886',borderUpColor:'#f0475e',borderDownColor:'#12b886',
+    wickUpColor:'#f0475e',wickDownColor:'#12b886',priceLineVisible:true,priceLineColor:'#f0a020'
+  });
+  if(sMA) chart.removeSeries(sMA);
+  sMA=chart.addSeries(LightweightCharts.LineSeries,{color:'#4c8dff',lineWidth:1,priceLineVisible:false});
+  if(sA){chart.removeSeries(sA);sA=null;}
+  if(sB){chart.removeSeries(sB);sB=null;}
+  if(sHist) sub.removeSeries(sHist);
+  if(sDif) sub.removeSeries(sDif);
+  if(sDea) sub.removeSeries(sDea);
+  sHist=sub.addSeries(LightweightCharts.HistogramSeries,{priceFormat:{type:'price'},priceLineVisible:false,lastValueVisible:false});
+  sDif =sub.addSeries(LightweightCharts.LineSeries,{color:'#e6e9f0',lineWidth:1,priceLineVisible:false,lastValueVisible:false});
+  sDea =sub.addSeries(LightweightCharts.LineSeries,{color:'#f0a020',lineWidth:1,priceLineVisible:false,lastValueVisible:false});
+}
+
+function ema(arr,n){const k=2/(n+1);const out=[];let p=arr.length?arr[0]:0;
+  arr.forEach((v,i)=>{p=i? v*k+p*(1-k):v; out.push(p);}); return out;}
+
+function render(o){
+  o=o||{};
+  if(!lastBars.length) return;
+  const bars=lastBars;
+  const closes=bars.map(b=>b.c);
+
+  // 记住用户当前的缩放位置（切 tab / 刷新数据时不丢）
+  const keep = o.resetView ? null : (viewRange||chart.timeScale().getVisibleLogicalRange());
+
+  // —— 主图：合成K线 + MA20 ——
+  sC.setData(bars.map(b=>({time:b.t,open:+b.o,high:+b.h,low:+b.l,close:+b.c})));
+  const ma=(n)=>{const out=[];let s=0;bars.forEach((b,i)=>{s+=b.c;if(i>=n)s-=bars[i-n].c;if(i>=n-1)out.push({time:b.t,value:s/n});});return out;};
+  sMA.setData(ma(20));
+
+  // —— 副图：MACD(12,26,9) ——
+  const e12=ema(closes,12),e26=ema(closes,26);
+  const dif=closes.map((_,i)=>e12[i]-e26[i]);
+  const dea=ema(dif,9);
+  const hist=dif.map((d,i)=>2*(d-dea[i]));
+  macdHist=hist; macdDif=dif; macdDea=dea;
+  macdTimeIdx=new Map();
+  bars.forEach((b,i)=>macdTimeIdx.set(b.t,i));
+  sHist.setData(bars.map((b,i)=>({time:b.t,value:hist[i],color:hist[i]>=0?'#f0475e':'#12b886'})));
+  sDif.setData(bars.map((b,i)=>({time:b.t,value:dif[i]})));
+  sDea.setData(bars.map((b,i)=>({time:b.t,value:dea[i]})));
+
+  // —— 成分对比视图 ——
+  if(tab==='cmp'){
+    const a0=bars[0].ac,b0=bars[0].bc;
+    if(!sA){
+      sA=chart.addSeries(LightweightCharts.LineSeries,{color:'#f0475e',lineWidth:2,priceLineVisible:false});
+      sB=chart.addSeries(LightweightCharts.LineSeries,{color:'#12b886',lineWidth:2,priceLineVisible:false});
+    }
+    sA.setData(bars.map(b=>({time:b.t,value:b.ac/a0*100})));
+    sB.setData(bars.map(b=>({time:b.t,value:b.bc/b0*100})));
+    sA.applyOptions({visible:true}); sB.applyOptions({visible:true});
+    sC.applyOptions({visible:false}); sMA.applyOptions({visible:false});
+  }else{
+    if(sA){sA.applyOptions({visible:false});sB.applyOptions({visible:false});}
+    sC.applyOptions({visible:true}); sMA.applyOptions({visible:true});
+  }
+
+  // —— 图例 ——
+  const lg=$('legend');
+  if(tab==='cmp'){
+    lg.innerHTML=`<i style="background:#f0475e"></i>${A.name}（基准=100）　<i style="background:#12b886"></i>${B.name}（基准=100）`;
+  }else{
+    lg.innerHTML=`<i style="background:#f0475e"></i>红涨绿跌　<i style="background:#4c8dff"></i>MA20　｜　副图 MACD(12,26,9)`;
+  }
+
+  if(tab==='table') renderTable(bars);
+
+  // —— 视野范围 ——
+  // 重新载入数据（换周期/换模式/换标的）→ fitContent 重置；
+  // 仅切换视图 tab → 保留用户当前的缩放位置，不打断观察。
+  if(o.resetView){
+    chart.timeScale().fitContent();
+    sub.timeScale().fitContent();
+    viewRange=null;
+  }else if(keep){
+    try{ chart.timeScale().setVisibleLogicalRange(keep); }catch(e){}
+    try{ sub.timeScale().setVisibleLogicalRange(keep); }catch(e){}
+  }else{
+    chart.timeScale().fitContent();
+    sub.timeScale().fitContent();
+  }
+}
+
+function renderTable(bars){
+  const tb=$('tbody'); tb.innerHTML='';
+  bars.slice(-200).reverse().forEach((b,i,arr)=>{
+    const prev=arr[i+1];
+    const ch=prev?(b.c-prev.c)/Math.abs(prev.c)*100:0;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${b.t}</td><td>${fmt(b.o)}</td><td>${fmt(b.h)}</td><td>${fmt(b.l)}</td><td>${fmt(b.c)}</td><td class="${cls(ch)}">${prev?sign(ch)+'%':'—'}</td>`;
+    tb.appendChild(tr);
+  });
+}
+
+/* ================= 实时 ================= */
+
+/* 实时更新最后一根K线 + MACD末根
+   —— 用 series.update() 而不是 setData()：update 不会重置用户的缩放位置，
+      setData 会把视野冲回 fitContent。
+   —— MACD 需整条重算（EMA 有递归），900 根的开销可忽略。 */
+function refreshLastBar(cur,ac,bc){
+  if(!lastBars.length||cur==null) return;
+  const last=lastBars[lastBars.length-1];
+
+  // 1) 更新最后一根的收/高/低
+  if(period==='min'){
+    last.o=last.h=last.l=last.c=cur;         // 分时是折线，无开高低
+  }else{
+    last.c=cur;
+    last.h=Math.max(last.h,last.o,cur);
+    last.l=Math.min(last.l,last.o,cur);
+  }
+  if(ac!=null) last.ac=ac;
+  if(bc!=null) last.bc=bc;
+
+  // 2) 主图
+  try{ sC.update({time:last.t,open:+last.o,high:+last.h,low:+last.l,close:+last.c}); }catch(e){}
+  if(sA&&sB){
+    const a0=lastBars[0].ac,b0=lastBars[0].bc;
+    try{ sA.update({time:last.t,value:last.ac/a0*100}); }catch(e){}
+    try{ sB.update({time:last.t,value:last.bc/b0*100}); }catch(e){}
+  }
+
+  // 3) MA20 末根
+  const closes=lastBars.map(b=>b.c);
+  try{
+    let s=0; const n=20, st=Math.max(0,closes.length-n);
+    for(let i=st;i<closes.length;i++) s+=closes[i];
+    sMA.update({time:last.t,value:s/Math.min(n,closes.length)});
+  }catch(e){}
+
+  // 4) MACD 三条线末根（整条重算）
+  const e12=ema(closes,12),e26=ema(closes,26);
+  const dif=closes.map((_,i)=>e12[i]-e26[i]);
+  const dea=ema(dif,9);
+  const hist=dif.map((d,i)=>2*(d-dea[i]));
+  macdHist=hist; macdDif=dif; macdDea=dea;
+  const i=closes.length-1;
+  try{ sHist.update({time:last.t,value:hist[i],color:hist[i]>=0?'#f0475e':'#12b886'}); }catch(e){}
+  try{ sDif.update({time:last.t,value:dif[i]}); }catch(e){}
+  try{ sDea.update({time:last.t,value:dea[i]}); }catch(e){}
+}
+
+async function tick(){
+  try{
+    const q=await fetchQuotes([A.code,B.code]);
+    const a=q[A.code],b=q[B.code];
+    if(!a||!b) throw 0;
+    $('lblA').textContent=a.name; $('lblB').textContent=b.name;
+    $('vA').innerHTML=`${fmt(a.price)} <small class="${cls(a.chgp)}">${sign(a.chgp)}%</small>`;
+    $('vB').innerHTML=`${fmt(b.price)} <small class="${cls(b.chgp)}">${sign(b.chgp)}%</small>`;
+
+    const cur=synthNow(a.price,b.price);
+
+    // 涨跌幅基准：
+    //  · 分时模式 → 09:30 开盘那一刻的合成值（分时的「今日涨跌幅」按开盘算）
+    //  · K线模式 → 昨收对应的合成值（与通达信「今日涨跌幅」口径一致）
+    const prevC = period==='min'
+      ? (lastBars.length ? lastBars[0].c : null)
+      : synthNow(a.prev,b.prev);
+
+    $('vNow').innerHTML=`${fmt(cur)} <small>点</small>`;
+
+    // 实时刷新 K 线末根 + MACD 末根
+    refreshLastBar(cur,a.price,b.price);
+
+    if(mode==='norm'){
+      // 归一化差的天然口径就是「百分点差」，直接给，不做二次百分比
+      const pctDiff=(a.chgp-b.chgp);
+      $('vChg').innerHTML=`<span class="${cls(pctDiff)}">${sign(pctDiff)}%</span>`;
+      $('vChg').title=`A ${sign(a.chgp)}% − B ${sign(b.chgp)}%`;
+    }else if(cur!=null&&prevC!=null&&prevC!==0){
+      const ch=(cur-prevC)/Math.abs(prevC)*100;
+      $('vChg').innerHTML=`<span class="${cls(ch)}">${sign(ch)}%</span>`;
+    }else $('vChg').textContent='—';
+    $('dot').classList.remove('off');
+    $('liveTxt').textContent='实时 · '+new Date().toLocaleTimeString('zh-CN',{hour12:false});
+  }catch(e){
+    $('dot').classList.add('off');
+    $('liveTxt').textContent='连接中断，重试中…';
+    $('liveTxt').title=String((e&&e.message)||e);
+  }
+}
+
+/* ================= 主流程 ================= */
+async function load(){
+  try{ await loadInner(); }
+  catch(e){
+    showErr(String((e&&e.message)||e));
+    $('dot').classList.add('off');
+    $('liveTxt').textContent='数据加载失败';
+  }
+}
+async function loadInner(){
+  const codeA=$('codeA').value.trim().toLowerCase(), codeB=$('codeB').value.trim().toLowerCase();
+  const nameA=$('nameA').value.trim(), nameB=$('nameB').value.trim();
+  if(!codeA||!codeB){ showErr('请填写两个成分指数代码'); return; }
+  showErr('');
+  A={code:codeA,name:nameA||codeA}; B={code:codeB,name:nameB||codeB};
+  mode=$('mode').value;
+  period=document.querySelector('#period button.on').dataset.p;
+  $('modeTip').innerHTML=MODE_TIP[mode];
+
+  if(period==='min'){
+    const [ma,mb]=await Promise.all([fetchMinutes(codeA),fetchMinutes(codeB)]);
+    if(!ma.rows.length){showErr('当日分时数据为空（可能非交易时段）');return;}
+    const bm=new Map(mb.rows.map(r=>[r.t,r.c]));
+    const q=await fetchQuotes([codeA,codeB]);
+    const qa=q[codeA],qb=q[codeB];
+    // 分时基准 = 昨收（与日K 模式的「今日涨跌」口径一致）
+    anchor={date:ma.date,a:qa.prev,b:qb.prev};
+    // 统一用 synthNow，保证三种模式在分时下也正确
+    const pts=ma.rows.filter(r=>bm.has(r.t)).map(r=>{
+      const bv=bm.get(r.t);
+      const v=synthNow(r.c,bv);
+      return {t:r.t,o:v,h:v,l:v,c:v,ac:r.c,bc:bv};
+    });
+    lastBars=pts;
+    $('vBase').textContent=ma.date;
+    $('vRange').textContent=`${ma.date} 全天 · ${pts.length} 个分钟点`;
+    $('lblName').textContent=`${qa.name} ${mode==='diff'?'−':mode==='ratio'?'÷ 比价':'归一化差'} ${qb.name} · 分时`;
+  }else{
+    // 1) 先用日线定基准（保证各周期基准一致）
+    //    A、B 走同一个源，保证周K/月K 日期标签口径一致
+    const dp=await fetchKPair(codeA,codeB,'day');
+    const da=dp.a,db=dp.b;
+    $('vSrc').textContent=dp.src;
+    if(!da.length||!db.length){showErr('K线数据为空，请检查代码');return;}
+    const dbm=new Map(db.map(r=>[r.t,r]));
+    const d0=da.find(r=>dbm.has(r.t));
+    if(!d0){showErr('两个指数无重叠交易日');return;}
+    anchor={date:d0.t,a:d0.c,b:dbm.get(d0.t).c};
+    $('vBase').textContent=anchor.date;
+
+    // 2) 取目标周期数据
+    let aRows,bRows;
+    if(period==='day'){ aRows=da; bRows=db; }
+    else{
+      const pp=await fetchKPair(codeA,codeB,period);
+      aRows=pp.a; bRows=pp.b;
+      if(!aRows.length||!bRows.length){showErr(period+'K 数据为空');return;}
+      // 对齐历史区间：周K/月K 本身的历史比日K 长得多
+      //   （日K 900根 → 2023-03 起；周K 600根 → 2015-03 起；月K → 2014-10 起）
+      // 若不裁剪，切周期就会把 2015 年小盘股疯牛那段放进来，
+      // 点位差的极值从 ±600 跳到 ±3400，看起来像数据出错，其实是区间变了。
+      // 默认裁到与日K 同一时间窗口 → 切周期只改粒度，不改时间跨度。
+      if($('align').checked){
+        const lo=da[0].t, hi=da[da.length-1].t;
+        aRows=aRows.filter(r=>r.t>=lo&&r.t<=hi);
+        bRows=bRows.filter(r=>r.t>=lo&&r.t<=hi);
+        if(!aRows.length||!bRows.length){showErr(period+'K 与日K 无重叠区间');return;}
+      }
+    }
+    // 关键：归一化一律用 anchor.a / anchor.b（来自日线基准日），
+    // 而不是各周期自己的首根 —— 这样日K/周K/月K 的实时值完全相等。
+    lastBars=compose(aRows,bRows,mode);
+    $('vBase').textContent=anchor.date;
+    $('vRange').textContent=lastBars.length
+      ? `${lastBars[0].t} ~ ${lastBars[lastBars.length-1].t} · ${lastBars.length}根`
+      : '—';
+    $('lblName').textContent=`${A.name} ${mode==='diff'?'−':mode==='ratio'?'÷ 比价':'归一化差'} ${B.name}`;
+  }
+  render({resetView:true});
+  await tick();
+  try{ syncUrl(); }catch(e){}
+}
+
+/* ================= 交互 ================= */
+function showErr(m){const e=$('err');e.textContent=m;e.style.display=m?'block':'none';}
+
+/* ================= 自定义组合持久化 =================
+   内置预设写死在 presets.json；用户自存的组合放 localStorage，
+   刷新/重开浏览器不丢。
+   ===================================================== */
+const CUSTOM_KEY='custom_index_groups_v1';
+
+function loadCustom(){
+  try{
+    const v=JSON.parse(localStorage.getItem(CUSTOM_KEY)||'[]');
+    return Array.isArray(v)?v:[];
+  }catch(e){ return []; }
+}
+function saveCustom(list){
+  try{ localStorage.setItem(CUSTOM_KEY,JSON.stringify(list)); }
+  catch(e){ showErr('保存失败（浏览器本地存储不可用）'); }
+}
+function removeCustom(key){
+  saveCustom(loadCustom().filter(g=>g.key!==key));
+}
+function addCustom(){
+  const a=$('codeA').value.trim().toLowerCase(), b=$('codeB').value.trim().toLowerCase();
+  if(!a||!b){ showErr('请先填写两个成分指数代码'); return; }
+  const na=$('nameA').value.trim()||a, nb=$('nameB').value.trim()||b;
+  const list=loadCustom();
+  const key=a+'_'+b;
+  if(list.some(g=>g.key===key)){ showErr('该组合已保存'); return; }
+  list.push({key:key,name:na+' - '+nb,a:{code:a,name:na},b:{code:b,name:nb},custom:true});
+  saveCustom(list);
+  // 动态插入到预设列表末尾
+  const d=document.createElement('div');d.className='preset on';d.textContent=na+' - '+nb;
+  const x=document.createElement('span');x.className='px';x.textContent='×';x.title='删除';
+  x.onclick=ev=>{ev.stopPropagation();removeCustom(key);d.remove();};
+  d.appendChild(x);
+  d.onclick=()=>{$('codeA').value=a;$('nameA').value=na;$('codeB').value=b;$('nameB').value=nb;
+    document.querySelectorAll('.preset').forEach(z=>z.classList.remove('on'));d.classList.add('on');load();};
+  $('presets').appendChild(d);
+  showErr('');
+}
+// 把当前状态写回 URL，便于收藏/分享
+function syncUrl(){
+  const q=new URLSearchParams();
+  q.set('a',$('codeA').value.trim()); q.set('b',$('codeB').value.trim());
+  const na=$('nameA').value.trim(), nb=$('nameB').value.trim();
+  if(na) q.set('na',na); if(nb) q.set('nb',nb);
+  q.set('m',mode); q.set('p',period);
+  if(!$('align').checked) q.set('align','0');
+  history.replaceState(null,'','?'+q.toString());
+}
+
+$('save').onclick=addCustom;
+$('share').onclick=()=>{
+  syncUrl();
+  const u=location.href;
+  const done=()=>{$('share').textContent='链接已复制';setTimeout(()=>$('share').textContent='复制链接',1400);};
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(u).then(done,()=>fallbackCopy(u,done));
+  }else fallbackCopy(u,done);
+};
+// 无 clipboard 权限时的降级：临时 textarea + execCommand
+function fallbackCopy(text,done){
+  try{
+    const ta=document.createElement('textarea');
+    ta.value=text; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select();
+    const ok=document.execCommand('copy');
+    document.body.removeChild(ta);
+    if(ok){ done(); return; }
+  }catch(e){}
+  showErr('复制失败，请手动复制地址栏：'+text);
+}
+
+$('load').onclick=load;
+$('mode').onchange=()=>load();
+$('align').onchange=()=>load();
+$('period').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  document.querySelectorAll('#period button').forEach(x=>x.classList.toggle('on',x===b));load();};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  tab=b.dataset.t;
+  $('chart').parentElement.classList.toggle('hide',tab==='table');
+  $('subWrap').classList.toggle('hide',tab!=='kline');
+  $('tblWrap').classList.toggle('hide',tab!=='table');
+  // 切 tab 不重置缩放；图表从隐藏恢复后需要重新测量尺寸
+  requestAnimationFrame(()=>{ try{chart.resize();}catch(e){} try{sub.resize();}catch(e){} });
+  render();};
+$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'继续':'暂停';};
+$('csv').onclick=()=>{
+  if(!lastBars.length)return;
+  const head='date,open,high,low,close\n'+lastBars.map(b=>`${b.t},${b.o.toFixed(4)},${b.h.toFixed(4)},${b.l.toFixed(4)},${b.c.toFixed(4)}`).join('\n');
+  const blob=new Blob(['﻿'+head],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=`${A.code}_${B.code}_${mode}_${period}.csv`;a.click();
+};
+$('copy').onclick=()=>{
+  if(!lastBars.length)return;
+  navigator.clipboard.writeText(lastBars.map(b=>`${b.t},${b.o.toFixed(4)},${b.h.toFixed(4)},${b.l.toFixed(4)},${b.c.toFixed(4)}`).join('\n'));
+  $('copy').textContent='已复制';setTimeout(()=>$('copy').textContent='复制序列',1200);
+};
+
+(async()=>{
+  initChart();
+  // 1) URL 参数优先：?a=sh000852&b=sh000905&na=中证1000&nb=中证500&m=ratio&p=week&align=1
+  //    便于收藏 / 分享 / 脚本调用
+  const q=new URLSearchParams(location.search);
+  if(q.get('a')) $('codeA').value=q.get('a');
+  if(q.get('b')) $('codeB').value=q.get('b');
+  if(q.get('na')) $('nameA').value=q.get('na');
+  if(q.get('nb')) $('nameB').value=q.get('nb');
+  if(q.get('m')&&MODE_TIP[q.get('m')]) $('mode').value=q.get('m');
+  if(q.get('p')){
+    const pb=document.querySelector('#period button[data-p="'+q.get('p')+'"]');
+    if(pb){document.querySelectorAll('#period button').forEach(x=>x.classList.toggle('on',x===pb));}
+  }
+  if(q.get('align')!==null) $('align').checked=q.get('align')!=='0';
+
+  // 2) 预设组合（内置 + 用户自存）
+  const p=await (await fetch('./presets.json')).json();
+  const saved=loadCustom();
+  const groups=(p.groups||[]).concat(saved);
+  groups.forEach(g=>{
+    const d=document.createElement('div');d.className='preset';d.textContent=g.name;
+    if(g.custom){
+      const x=document.createElement('span');x.className='px';x.textContent='×';x.title='删除';
+      x.onclick=ev=>{ev.stopPropagation();removeCustom(g.key);location.reload();};
+      d.appendChild(x);
+    }
+    d.onclick=()=>{$('codeA').value=g.a.code;$('nameA').value=g.a.name;$('codeB').value=g.b.code;$('nameB').value=g.b.name;
+      document.querySelectorAll('.preset').forEach(x=>x.classList.remove('on'));d.classList.add('on');load();};
+    $('presets').appendChild(d);
+  });
+  await load();
+  timer=setInterval(()=>{if(!paused)tick();},3000);
+})();
+</script>
+</body>
+</html>
