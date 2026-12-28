@@ -1,0 +1,2 @@
+# fin
+some static pages
