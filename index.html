@@ -108,8 +108,8 @@
     <div class="sect">
       <h2>合成方式</h2>
       <select id="mode">
-        <option value="ratio" selected>比价指数　(A÷B) ÷ (A₀÷B₀) × 100</option>
-        <option value="diff">点位差　A − B</option>
+        <option value="ratio">比价指数　(A÷B) ÷ (A₀÷B₀) × 100</option>
+        <option value="diff" selected>点位差　A − B</option>
         <option value="norm">归一化差　A÷A₀×100 − B÷B₀×100</option>
       </select>
       <div class="tip" id="modeTip"></div>
@@ -198,7 +198,7 @@ const fmt=v=>v==null||isNaN(v)?'—':F2.format(v);
 const sign=v=>(v>0?'+':'')+fmt(v);
 const cls=v=>v>0?'up':v<0?'down':'';
 
-let A=null,B=null,mode='ratio',period='day',tab='kline',timer=null,paused=false;
+let A=null,B=null,mode='diff',period='day',tab='kline',timer=null,paused=false;
 let lastBars=[],anchor={date:null,a:null,b:null},rawA=null,rawB=null;
 
 /* ================= 数据获取 =================
@@ -475,7 +475,7 @@ function synthNow(pa,pb){
 
 const MODE_TIP={
   ratio:'<b>比价指数</b>：把 A/B 的比价以基准日为 100 重基。上涨 = A 相对 B 走强。跨周期数值一致，可直接当相对强弱看。',
-  diff:'<b>点位差</b>：A 减 B 的原始点数。直观，但受两者基期与点位量级影响，趋势含义弱于比价。',
+  diff:'<b>点位差</b>：A 减 B 的原始点数，单位就是指数点，最直观。注意点数差受两者点位基数影响，涨跌幅口径会失真；要横向比较跨周期的强弱趋势，切「比价指数」。',
   norm:'<b>归一化差</b>：两者各自从 100 起算后的差，单位是百分点。等价于「区间累计涨跌之差」。'
 };
 const MODE_LABEL={ratio:'比价指数',diff:'点位差',norm:'归一化差'};
@@ -941,7 +941,7 @@ $('copy').onclick=()=>{
 
 (async()=>{
   initChart();
-  // 1) URL 参数优先：?a=sh000852&b=sh000905&na=中证1000&nb=中证500&m=ratio&p=week&align=1
+  // 1) URL 参数优先：?a=sh000852&b=sh000905&na=中证1000&nb=中证500&m=diff&p=week&align=1
   //    便于收藏 / 分享 / 脚本调用
   const q=new URLSearchParams(location.search);
   if(q.get('a')) $('codeA').value=q.get('a');
