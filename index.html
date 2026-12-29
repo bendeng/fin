@@ -67,25 +67,35 @@
   #chart{position:absolute;inset:0}
   .subchart{height:190px;position:relative;border-top:1px solid var(--line);flex:0 0 190px}
   #sub{position:absolute;inset:0}
-  .tabs{display:flex;gap:2px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--panel);flex:0 0 auto}
-  .tabs button{background:none;border:none;color:var(--dim);padding:9px 14px;font-size:12px;cursor:pointer;font-family:inherit;border-bottom:2px solid transparent}
-  .tabs button.on{color:var(--txt);border-bottom-color:var(--accent)}
-  .tblwrap{flex:1;overflow-y:auto;min-height:0}
-  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-  th{position:sticky;top:0;background:var(--panel);color:var(--dim);font-weight:500;font-size:11px;text-align:right;padding:7px 12px;border-bottom:1px solid var(--line);z-index:1}
-  th:first-child,td:first-child{text-align:left}
-  td{padding:6px 12px;text-align:right;font-size:12px;border-bottom:1px solid rgba(37,43,56,.55)}
-  tr:hover td{background:rgba(124,92,255,.06)}
   .up{color:var(--red)} .down{color:var(--green)}
   .hide{display:none!important}
   .banner{background:rgba(240,71,94,.1);border:1px solid rgba(240,71,94,.3);color:#ffb3bd;padding:8px 12px;border-radius:6px;font-size:11.5px;margin-bottom:10px;display:none}
   .legend{position:absolute;top:8px;left:12px;z-index:3;font-size:11px;color:var(--dim);pointer-events:none;line-height:1.7}
   .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:middle}
+  /* 主模块导航 */
+  .modenav{display:flex;align-items:center;gap:6px;padding:8px 20px;border-bottom:1px solid var(--line);background:#10131b;flex:0 0 auto}
+  .modenav button{background:none;border:none;color:var(--dim);padding:7px 16px;border-radius:6px;font-size:12.5px;cursor:pointer;font-family:inherit;font-weight:500}
+  .modenav button:hover{color:var(--txt)}
+  .modenav button.on{background:var(--accent);color:#fff}
+  .view{flex:1;display:flex;flex-direction:column;overflow:hidden;min-height:0}
+  /* 四大指数控制条 */
+  .idxbar{display:flex;align-items:center;gap:16px;padding:9px 20px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap;flex:0 0 auto}
+  .idxbar .grp{display:flex;align-items:center;gap:8px}
+  .idxbar label{font-size:11px;color:var(--dim);margin:0;white-space:nowrap}
+  .idxbar .seg{width:auto}
+  .idxbar .seg button{padding:6px 13px;white-space:nowrap}
+  .idxpick{display:flex;gap:6px}
+  .idxpick button{background:var(--panel2);border:1px solid var(--line);color:var(--dim);border-radius:6px;padding:6px 11px;font-size:11.5px;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:6px}
+  .idxpick button:hover{color:var(--txt)}
+  .idxpick button.on{border-color:var(--accent);color:var(--txt);background:rgba(124,92,255,.12)}
+  .idxpick i{width:8px;height:8px;border-radius:2px;display:inline-block}
+  #fourChart{position:absolute;inset:0}
+  #fourSub{position:absolute;inset:0}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <aside>
+  <aside id="aside">
     <div class="brand">
       <h1>自定义指数工作台</h1>
       <p>把两个指数做算术组合，得到一条属于你自己的指数序列。可看实时值、日K / 周K / 月K / 分时。</p>
@@ -152,41 +162,90 @@
   </aside>
 
   <main>
-    <div class="topbar">
-      <div class="stat">
-        <span class="k" id="lblName">合成指数</span>
-        <span class="v" id="vNow">—</span>
+    <div class="modenav" id="modenav">
+      <button data-v="synth" class="on">合成指数 + MACD</button>
+      <button data-v="four">四大指数</button>
+    </div>
+
+    <!-- 视图 1：合成指数 + MACD -->
+    <div class="view" id="viewSynth">
+      <div class="topbar">
+        <div class="stat">
+          <span class="k" id="lblName">合成指数</span>
+          <span class="v" id="vNow">—</span>
+        </div>
+        <div class="stat">
+          <span class="k">今日涨跌</span>
+          <span class="v" id="vChg">—</span>
+        </div>
+        <div class="sep"></div>
+        <div class="stat"><span class="k" id="lblA">A</span><span class="v" id="vA">—</span></div>
+        <div class="stat"><span class="k" id="lblB">B</span><span class="v" id="vB">—</span></div>
+        <div class="sep"></div>
+        <div class="stat"><span class="k">基准日</span><span class="v" id="vBase" style="font-size:14px">—</span></div>
+        <div class="stat"><span class="k">覆盖区间</span><span class="v" id="vRange" style="font-size:13px">—</span></div>
+        <div class="stat"><span class="k">数据源</span><span class="v" id="vSrc" style="font-size:13px">—</span></div>
+        <div class="spacer"></div>
+        <div class="live"><span class="dot" id="dot"></span><span id="liveTxt">连接中…</span></div>
+        <button class="btn ghost sm" id="pause" style="width:auto;padding:6px 14px">暂停</button>
       </div>
-      <div class="stat">
-        <span class="k">今日涨跌</span>
-        <span class="v" id="vChg">—</span>
+      <div class="chartbox">
+        <div class="legend" id="legend"></div>
+        <div id="chart"></div>
       </div>
-      <div class="sep"></div>
-      <div class="stat"><span class="k" id="lblA">A</span><span class="v" id="vA">—</span></div>
-      <div class="stat"><span class="k" id="lblB">B</span><span class="v" id="vB">—</span></div>
-      <div class="sep"></div>
-      <div class="stat"><span class="k">基准日</span><span class="v" id="vBase" style="font-size:14px">—</span></div>
-      <div class="stat"><span class="k">覆盖区间</span><span class="v" id="vRange" style="font-size:13px">—</span></div>
-      <div class="stat"><span class="k">数据源</span><span class="v" id="vSrc" style="font-size:13px">—</span></div>
-      <div class="spacer"></div>
-      <div class="live"><span class="dot" id="dot"></span><span id="liveTxt">连接中…</span></div>
-      <button class="btn ghost sm" id="pause" style="width:auto;padding:6px 14px">暂停</button>
+      <div class="subchart" id="subWrap"><div id="sub"></div></div>
     </div>
 
-    <div class="tabs" id="tabs">
-      <button data-t="kline" class="on">合成指数 + MACD</button>
-      <button data-t="cmp">成分对比（各自=100）</button>
-      <button data-t="table">数据表</button>
-    </div>
-
-    <div class="chartbox">
-      <div class="legend" id="legend"></div>
-      <div id="chart"></div>
-    </div>
-    <div class="subchart" id="subWrap"><div id="sub"></div></div>
-
-    <div class="tblwrap hide" id="tblWrap">
-      <table><thead><tr><th>日期</th><th>开</th><th>高</th><th>低</th><th>收</th><th>涨跌</th></tr></thead><tbody id="tbody"></tbody></table>
+    <!-- 视图 2：四大宽基指数（单独看 / 同页对比） -->
+    <div class="view hide" id="viewFour">
+      <div class="topbar">
+        <div class="stat"><span class="k">上证指数</span><span class="v" id="fSH">—</span></div>
+        <div class="sep"></div>
+        <div class="stat"><span class="k">上证50</span><span class="v" id="f0">—</span></div>
+        <div class="stat"><span class="k">沪深300</span><span class="v" id="f1">—</span></div>
+        <div class="stat"><span class="k">中证500</span><span class="v" id="f2">—</span></div>
+        <div class="stat"><span class="k">中证1000</span><span class="v" id="f3">—</span></div>
+        <div class="sep"></div>
+        <div class="stat"><span class="k">覆盖区间</span><span class="v" id="fourRange" style="font-size:13px">—</span></div>
+        <div class="stat"><span class="k">数据源</span><span class="v" id="fourSrc" style="font-size:13px">—</span></div>
+        <div class="spacer"></div>
+        <div class="live"><span class="dot" id="fourDot"></span><span id="fourLive">连接中…</span></div>
+      </div>
+      <div class="idxbar">
+        <div class="grp"><label>周期</label>
+          <div class="seg" id="fourPeriod" style="width:248px">
+            <button data-p="day" class="on">日K</button>
+            <button data-p="week">周K</button>
+            <button data-p="month">月K</button>
+            <button data-p="min">分时</button>
+          </div>
+        </div>
+        <div class="grp"><label>视图</label>
+          <div class="seg" id="fourView" style="width:150px">
+            <button data-v="single" class="on">单独看</button>
+            <button data-v="compare">同页对比</button>
+          </div>
+        </div>
+        <div class="grp" id="fourPickGrp"><label>指数</label>
+          <div class="idxpick" id="fourPick">
+            <button data-c="sh000016" class="on"><i style="background:#4c8dff"></i>上证50</button>
+            <button data-c="sh000300"><i style="background:#f0a020"></i>沪深300</button>
+            <button data-c="sh000905"><i style="background:#12b886"></i>中证500</button>
+            <button data-c="sh000852"><i style="background:#f0475e"></i>中证1000</button>
+          </div>
+        </div>
+        <div class="grp hide" id="fourScaleGrp"><label>对比口径</label>
+          <div class="seg" id="fourScale" style="width:196px">
+            <button data-s="norm" class="on">归一化 (=100)</button>
+            <button data-s="raw">原始点位</button>
+          </div>
+        </div>
+      </div>
+      <div class="chartbox">
+        <div class="legend" id="fourLegend"></div>
+        <div id="fourChart"></div>
+      </div>
+      <div class="subchart" id="fourSubWrap"><div id="fourSub"></div></div>
     </div>
   </main>
 </div>
@@ -198,7 +257,7 @@ const fmt=v=>v==null||isNaN(v)?'—':F2.format(v);
 const sign=v=>(v>0?'+':'')+fmt(v);
 const cls=v=>v>0?'up':v<0?'down':'';
 
-let A=null,B=null,mode='diff',period='day',tab='kline',timer=null,paused=false;
+let A=null,B=null,mode='diff',period='day',timer=null,paused=false,currentView='synth';
 let lastBars=[],anchor={date:null,a:null,b:null},rawA=null,rawB=null;
 
 /* ================= 数据获取 =================
@@ -399,13 +458,31 @@ async function fetchKPair(codeA,codeB,per){
   throw new Error('全部行情源不可用 → '+errs.join('；'));
 }
 
+// 四大指数同源拉取：保证 4 个指数的周K/月K 日期标签口径一致
+async function fetchKGroup(codes,per){
+  const errs=[];
+  const order=K_PREF?[K_PREF,...K_SOURCES.filter(s=>s.name!==K_PREF.name)]:K_SOURCES;
+  for(const src of order){
+    try{
+      const arr=await Promise.all(codes.map(c=>fetchKFrom(src,c,per)));
+      K_PREF=src;
+      const out={}; codes.forEach((c,i)=>out[c]=arr[i]);
+      return {data:out,src:src.name};
+    }catch(e){ errs.push(String((e&&e.message)||e)); }
+  }
+  throw new Error('全部行情源不可用 → '+errs.join('；'));
+}
+
 async function fetchQuotes(codes){
-  if(Q_CACHE.data&&Date.now()-Q_CACHE.ts<Q_TTL) return Q_CACHE.data;
+  // 合并缓存：合成指数与四大指数共用一份报价，避免同 3 秒内重复请求
+  const fresh=Q_CACHE.data&&Date.now()-Q_CACHE.ts<Q_TTL;
+  if(fresh&&codes.every(c=>Q_CACHE.data[c])) return Q_CACHE.data;
+  const need=fresh?codes.filter(c=>!Q_CACHE.data[c]):codes;
   const hosts=['https://qt.gtimg.cn/q=','https://sqt.gtimg.cn/q=','https://web.sqt.gtimg.cn/q='];
   let txt=null,errs=[];
   for(const h of hosts){
     try{
-      const s=await reqText(h+codes.join(','),true);
+      const s=await reqText(h+need.join(','),true);
       if(s&&s.indexOf('v_')>=0){ txt=s; break; }
       errs.push(h+' 返回异常');
     }catch(e){ errs.push(h+' '+e.message); }
@@ -417,8 +494,8 @@ async function fetchQuotes(codes){
     out[m[1]]={name:f[1],code:f[2],price:+f[3],prev:+f[4],open:+f[5],vol:+f[6],time:f[30],chg:+f[31],chgp:+f[32],high:+f[33],low:+f[34]};
   }
   if(!Object.keys(out).length) throw new Error('实时报价解析为空');
-  Q_CACHE={ts:Date.now(),data:out};
-  return out;
+  Q_CACHE={ts:Date.now(),data:Object.assign(fresh?Q_CACHE.data:{},out)};
+  return Q_CACHE.data;
 }
 
 async function fetchMinutes(code){
@@ -436,7 +513,18 @@ async function fetchMinutes(code){
   }
   if(!j) throw new Error('分时数据请求失败（'+errs.join('；')+'）');
   const d=j.data[code].data;
-  return {date:d.date, rows:d.data.map(s=>{const p=s.split(' ');return {t:p[0],c:+p[1],v:+p[2]};})};
+  // LWC 的 time 只接受 yyyy-mm-dd 或秒级时间戳；腾讯返回 0930，转成当天 UTC 时间戳
+  // 这样 timeVisible:true 才会显示 09:30 而不是「930年」或报 Invalid date string
+  const ds=(d.date||'').replace(/-/g,''); // 腾讯返回 20261229
+  const y=+ds.slice(0,4),m=+ds.slice(4,6),dd=+ds.slice(6,8);
+  const base=y&&m&&dd?Date.UTC(y,m-1,dd)/1000:null;
+  const dateLabel=ds.length===8?`${ds.slice(0,4)}-${ds.slice(4,6)}-${ds.slice(6,8)}`:d.date;
+  return {date:dateLabel, rows:d.data.map(s=>{
+    const p=s.split(' '),t=p[0];
+    const label=t.length===4?t.slice(0,2)+':'+t.slice(2):t;
+    const hh=+t.slice(0,2),mm=+t.slice(2,4);
+    return {t:base!=null?base+hh*3600+mm*60:label,label:label,c:+p[1],v:+p[2]};
+  })};
 }
 
 /* ================= 合成 =================
@@ -481,7 +569,7 @@ const MODE_TIP={
 const MODE_LABEL={ratio:'比价指数',diff:'点位差',norm:'归一化差'};
 
 /* ================= 图表 ================= */
-let chart=null,sub=null,sC=null,sMA=null,sA=null,sB=null,sHist=null,sDif=null,sDea=null;
+let chart=null,sub=null,sC=null,sMA=null,sHist=null,sDif=null,sDea=null;
 
 function initChart(){
   chart=LightweightCharts.createChart($('chart'),{
@@ -525,7 +613,7 @@ function bindSync(){
     src.timeScale().subscribeVisibleLogicalRangeChange(r=>{
       if(!r||syncLock) return;
       if(near(r.from,lastFrom)&&near(r.to,lastTo)) return;   // 自己推过去的回声，忽略
-      viewRange={from:r.from,to:r.to};                        // 记住用户视野，供切 tab 时恢复
+      viewRange={from:r.from,to:r.to};                        // 记住用户视野，供重新渲染时恢复
       if(!visible(dst)) return;                               // 目标隐藏时不推
       syncLock=true;
       try{ dst.timeScale().setVisibleLogicalRange({from:r.from,to:r.to}); }catch(e){}
@@ -572,8 +660,6 @@ function buildSeries(){
   });
   if(sMA) chart.removeSeries(sMA);
   sMA=chart.addSeries(LightweightCharts.LineSeries,{color:'#4c8dff',lineWidth:1,priceLineVisible:false});
-  if(sA){chart.removeSeries(sA);sA=null;}
-  if(sB){chart.removeSeries(sB);sB=null;}
   if(sHist) sub.removeSeries(sHist);
   if(sDif) sub.removeSeries(sDif);
   if(sDea) sub.removeSeries(sDea);
@@ -591,7 +677,7 @@ function render(o){
   const bars=lastBars;
   const closes=bars.map(b=>b.c);
 
-  // 记住用户当前的缩放位置（切 tab / 刷新数据时不丢）
+  // 记住用户当前的缩放位置（刷新数据时不丢）
   const keep = o.resetView ? null : (viewRange||chart.timeScale().getVisibleLogicalRange());
 
   // —— 主图：合成K线 + MA20 ——
@@ -611,35 +697,12 @@ function render(o){
   sDif.setData(bars.map((b,i)=>({time:b.t,value:dif[i]})));
   sDea.setData(bars.map((b,i)=>({time:b.t,value:dea[i]})));
 
-  // —— 成分对比视图 ——
-  if(tab==='cmp'){
-    const a0=bars[0].ac,b0=bars[0].bc;
-    if(!sA){
-      sA=chart.addSeries(LightweightCharts.LineSeries,{color:'#f0475e',lineWidth:2,priceLineVisible:false});
-      sB=chart.addSeries(LightweightCharts.LineSeries,{color:'#12b886',lineWidth:2,priceLineVisible:false});
-    }
-    sA.setData(bars.map(b=>({time:b.t,value:b.ac/a0*100})));
-    sB.setData(bars.map(b=>({time:b.t,value:b.bc/b0*100})));
-    sA.applyOptions({visible:true}); sB.applyOptions({visible:true});
-    sC.applyOptions({visible:false}); sMA.applyOptions({visible:false});
-  }else{
-    if(sA){sA.applyOptions({visible:false});sB.applyOptions({visible:false});}
-    sC.applyOptions({visible:true}); sMA.applyOptions({visible:true});
-  }
-
   // —— 图例 ——
-  const lg=$('legend');
-  if(tab==='cmp'){
-    lg.innerHTML=`<i style="background:#f0475e"></i>${A.name}（基准=100）　<i style="background:#12b886"></i>${B.name}（基准=100）`;
-  }else{
-    lg.innerHTML=`<i style="background:#f0475e"></i>红涨绿跌　<i style="background:#4c8dff"></i>MA20　｜　副图 MACD(12,26,9)`;
-  }
-
-  if(tab==='table') renderTable(bars);
+  $('legend').innerHTML=`<i style="background:#f0475e"></i>红涨绿跌　<i style="background:#4c8dff"></i>MA20　｜　副图 MACD(12,26,9)`;
 
   // —— 视野范围 ——
   // 重新载入数据（换周期/换模式/换标的）→ fitContent 重置；
-  // 仅切换视图 tab → 保留用户当前的缩放位置，不打断观察。
+  // 仅更新视图状态 → 保留用户当前的缩放位置，不打断观察。
   if(o.resetView){
     chart.timeScale().fitContent();
     sub.timeScale().fitContent();
@@ -653,15 +716,317 @@ function render(o){
   }
 }
 
-function renderTable(bars){
-  const tb=$('tbody'); tb.innerHTML='';
-  bars.slice(-200).reverse().forEach((b,i,arr)=>{
-    const prev=arr[i+1];
-    const ch=prev?(b.c-prev.c)/Math.abs(prev.c)*100:0;
-    const tr=document.createElement('tr');
-    tr.innerHTML=`<td>${b.t}</td><td>${fmt(b.o)}</td><td>${fmt(b.h)}</td><td>${fmt(b.l)}</td><td>${fmt(b.c)}</td><td class="${cls(ch)}">${prev?sign(ch)+'%':'—'}</td>`;
-    tb.appendChild(tr);
+/* ================= 四大宽基指数模块 =================
+   上证50 / 沪深300 / 中证500 / 中证1000
+   单独看：K线(或分时) + MA20 + MACD 副图
+   同页对比：4 条线叠在同一张图，默认归一化到起点=100
+   ============================================= */
+const SH_CODE='sh000001'; // 仅顶栏数字展示，不参与 K 线 / 选择 / 对比
+const FOUR=[
+  {code:'sh000016',name:'上证50',color:'#4c8dff'},
+  {code:'sh000300',name:'沪深300',color:'#f0a020'},
+  {code:'sh000905',name:'中证500',color:'#12b886'},
+  {code:'sh000852',name:'中证1000',color:'#f0475e'}
+];
+let fourChart=null,fourSub=null;
+let fCandle=null,fSingle=null,fMA=null,fLines=null,fHist=null,fDif=null,fDea=null;
+let fourPeriod='day',fourView='single',fourPick='sh000016',fourScale='norm';
+let fourBars={},fourQuotes={},fourSrcName='—',fourChartPeriod=null;
+let fourSyncLock=false,fourLastFrom=null,fourLastTo=null,fourLastXMain=null,fourLastXSub=null;
+let fourViewRange=null,fourMacd={hist:[],idx:new Map()};
+
+function boxSize(el){
+  return {width:Math.max(100,el.clientWidth||el.parentElement.clientWidth||100),
+          height:Math.max(80,el.clientHeight||el.parentElement.clientHeight||80)};
+}
+function syncSynthSize(){
+  if(!chart)return;
+  const a=boxSize($('chart')),b=boxSize($('sub'));
+  try{chart.applyOptions({width:a.width,height:a.height});}catch(e){}
+  try{sub.applyOptions({width:b.width,height:b.height});}catch(e){}
+}
+function syncFourSize(){
+  if(!fourChart)return;
+  const a=boxSize($('fourChart')),b=boxSize($('fourSub'));
+  const oa=fourChart.options(),ob=fourSub.options();
+  try{
+    if(oa.width!==a.width||oa.height!==a.height) fourChart.applyOptions({width:a.width,height:a.height});
+    if(ob.width!==b.width||ob.height!==b.height) fourSub.applyOptions({width:b.width,height:b.height});
+  }catch(e){}
+}
+
+function initFourChart(){
+  const a=boxSize($('fourChart')),b=boxSize($('fourSub'));
+  fourChart=LightweightCharts.createChart($('fourChart'),{
+    autoSize:false,width:a.width,height:a.height,
+    layout:{background:{type:'solid',color:'#0d0f14'},textColor:'#8b93a7',fontSize:11},
+    grid:{vertLines:{color:'#1b2029'},horzLines:{color:'#1b2029'}},
+    rightPriceScale:{borderColor:'#252b38',scaleMargins:{top:.1,bottom:.1}},
+    timeScale:{borderColor:'#252b38',timeVisible:false,secondsVisible:false},
+    crosshair:{mode:LightweightCharts.CrosshairMode.Normal,
+      vertLine:{color:'#4c8dff',width:1,style:2,labelBackgroundColor:'#2b3240'},
+      horzLine:{color:'#4c8dff',width:1,style:2,labelBackgroundColor:'#2b3240'}},
+    localization:{locale:'zh-CN'}
   });
+  fourSub=LightweightCharts.createChart($('fourSub'),{
+    autoSize:false,width:b.width,height:b.height,
+    layout:{background:{type:'solid',color:'#12151c'},textColor:'#8b93a7',fontSize:11},
+    grid:{vertLines:{color:'#1b2029'},horzLines:{color:'#1b2029'}},
+    rightPriceScale:{borderColor:'#252b38',scaleMargins:{top:.15,bottom:.05}},
+    timeScale:{borderColor:'#252b38',timeVisible:false,secondsVisible:false},
+    crosshair:{mode:LightweightCharts.CrosshairMode.Normal}
+  });
+  buildFourSeries();
+  bindFourSync();
+}
+
+function buildFourSeries(){
+  [fCandle,fSingle,fMA].forEach(s=>{if(s){try{fourChart.removeSeries(s);}catch(e){}}});
+  (fLines||[]).forEach(s=>{if(s){try{fourChart.removeSeries(s);}catch(e){}}});
+  [fHist,fDif,fDea].forEach(s=>{if(s){try{fourSub.removeSeries(s);}catch(e){}}});
+  fCandle=fourChart.addSeries(LightweightCharts.CandlestickSeries,{
+    upColor:'#f0475e',downColor:'#12b886',borderUpColor:'#f0475e',borderDownColor:'#12b886',
+    wickUpColor:'#f0475e',wickDownColor:'#12b886',priceLineVisible:true,priceLineColor:'#f0a020'
+  });
+  fSingle=fourChart.addSeries(LightweightCharts.LineSeries,{color:'#4c8dff',lineWidth:2,priceLineVisible:false});
+  fMA=fourChart.addSeries(LightweightCharts.LineSeries,{color:'#f0a020',lineWidth:1,priceLineVisible:false});
+  fLines=FOUR.map(x=>fourChart.addSeries(LightweightCharts.LineSeries,{color:x.color,lineWidth:2,priceLineVisible:false}));
+  fHist=fourSub.addSeries(LightweightCharts.HistogramSeries,{priceFormat:{type:'price'},priceLineVisible:false,lastValueVisible:false});
+  fDif =fourSub.addSeries(LightweightCharts.LineSeries,{color:'#e6e9f0',lineWidth:1,priceLineVisible:false,lastValueVisible:false});
+  fDea =fourSub.addSeries(LightweightCharts.LineSeries,{color:'#f0a020',lineWidth:1,priceLineVisible:false,lastValueVisible:false});
+}
+
+function bindFourSync(){
+  const visible=el=>el.offsetParent!==null;
+  const near=(a,b)=>a!=null&&b!=null&&Math.abs(a-b)<1e-3;
+  const link=(src,dst)=>{
+    src.timeScale().subscribeVisibleLogicalRangeChange(r=>{
+      if(!r||fourSyncLock)return;
+      if(near(r.from,fourLastFrom)&&near(r.to,fourLastTo))return;
+      if(!visible(src)||!visible(dst))return;   // 隐藏的副图不能反向污染主图视野
+      fourViewRange={from:r.from,to:r.to};
+      fourSyncLock=true;
+      try{dst.timeScale().setVisibleLogicalRange({from:r.from,to:r.to});}catch(e){}
+      fourSyncLock=false;
+      fourLastFrom=r.from; fourLastTo=r.to;
+    });
+  };
+  link(fourChart,fourSub); link(fourSub,fourChart);
+  fourChart.subscribeCrosshairMove(p=>{
+    if(!p||p.time===undefined){
+      if(fourLastXMain!==null){fourLastXMain=null;try{fourSub.clearCrosshairPosition();}catch(e){}}
+      return;
+    }
+    if(p.time===fourLastXMain)return;
+    fourLastXMain=p.time;
+    const i=fourMacd.idx.get(p.time);
+    if(i===undefined||!visible(fourSub))return;
+    try{fourSub.setCrosshairPosition(fourMacd.hist[i],p.time,fHist);}catch(e){}
+  });
+  fourSub.subscribeCrosshairMove(p=>{
+    if(!p||p.time===undefined){
+      if(fourLastXSub!==null){fourLastXSub=null;try{fourChart.clearCrosshairPosition();}catch(e){}}
+      return;
+    }
+    if(p.time===fourLastXSub)return;
+    fourLastXSub=p.time;
+    const bars=fourBars[fourPick]||[];
+    const i=fourMacd.idx.get(p.time);
+    if(i===undefined||!bars[i]||!visible(fourChart))return;
+    try{fourChart.setCrosshairPosition(bars[i].c,p.time,fCandle);}catch(e){}
+  });
+}
+
+function maN(bars,n){
+  const out=[];let s=0;
+  bars.forEach((b,i)=>{s+=b.c;if(i>=n)s-=bars[i-n].c;if(i>=n-1)out.push({time:b.t,value:s/n});});
+  return out;
+}
+
+function fourBase(code,bars){
+  const isMin=fourPeriod==='min';
+  if(fourScale==='raw')return 1;
+  return isMin ? (fourQuotes[code]?fourQuotes[code].prev:bars[0].c) : bars[0].c;
+}
+
+function updateFourTop(q){
+  const sh=q[SH_CODE];
+  $('fSH').innerHTML=sh?`${fmt(sh.price)} <small class="${cls(sh.chgp)}">${sign(sh.chgp)}%</small>`:'—';
+  FOUR.forEach((x,i)=>{
+    const v=q[x.code];
+    $( 'f'+i ).innerHTML=v?`${fmt(v.price)} <small class="${cls(v.chgp)}">${sign(v.chgp)}%</small>`:'—';
+  });
+}
+
+function renderFour(o){
+  o=o||{};
+  const isMin=fourPeriod==='min', isCmp=fourView==='compare';
+  const keep=o.resetView?null:(fourViewRange||fourChart.timeScale().getVisibleLogicalRange());
+
+  fCandle.applyOptions({visible:!isCmp&&!isMin});
+  fSingle.applyOptions({visible:!isCmp&&isMin});
+  fMA.applyOptions({visible:!isCmp&&!isMin});
+  fLines.forEach(s=>s.applyOptions({visible:isCmp}));
+
+  if(isCmp){
+    FOUR.forEach((x,i)=>{
+      const bars=fourBars[x.code]||[];
+      if(!bars.length)return;
+      const base=fourBase(x.code,bars);
+      fLines[i].setData(bars.map(b=>({time:b.t,value:b.c/base})));
+    });
+    $('fourLegend').innerHTML=FOUR.map(x=>`<i style="background:${x.color}"></i>${x.name}`).join('　')
+      +`　｜　${fourScale==='norm'?(isMin?'昨收=100':'起点=100'):'原始点位'}`;
+    $('fourSubWrap').classList.add('hide');
+  }else{
+    const meta=FOUR.find(x=>x.code===fourPick);
+    const bars=fourBars[fourPick]||[];
+    if(isMin){
+      fSingle.setData(bars.map(b=>({time:b.t,value:b.c})));
+      fourMacd={hist:[],idx:new Map()};
+      $('fourLegend').innerHTML=`<i style="background:#4c8dff"></i>${meta.name} · 分时（昨收基准见顶栏涨跌）`;
+      $('fourSubWrap').classList.add('hide');
+    }else{
+      fCandle.setData(bars.map(b=>({time:b.t,open:b.o,high:b.h,low:b.l,close:b.c})));
+      fMA.setData(maN(bars,20));
+      const closes=bars.map(b=>b.c);
+      const e12=ema(closes,12),e26=ema(closes,26);
+      const dif=closes.map((_,i)=>e12[i]-e26[i]);
+      const dea=ema(dif,9);
+      const hist=dif.map((d,i)=>2*(d-dea[i]));
+      fourMacd={hist,idx:new Map(bars.map((b,i)=>[b.t,i]))};
+      fHist.setData(bars.map((b,i)=>({time:b.t,value:hist[i],color:hist[i]>=0?'#f0475e':'#12b886'})));
+      fDif.setData(bars.map((b,i)=>({time:b.t,value:dif[i]})));
+      fDea.setData(bars.map((b,i)=>({time:b.t,value:dea[i]})));
+      $('fourLegend').innerHTML=`<i style="background:#f0475e"></i>红涨绿跌　<i style="background:#f0a020"></i>MA20　｜　${meta.name} · MACD(12,26,9)`;
+      $('fourSubWrap').classList.remove('hide');
+    }
+  }
+
+  // 覆盖区间
+  const ref=(fourBars[fourPick]&&fourBars[fourPick].length)?fourBars[fourPick]:(fourBars[FOUR[0].code]||[]);
+  $('fourRange').textContent=ref.length
+    ? `${ref[0].label||ref[0].t} ~ ${ref[ref.length-1].label||ref[ref.length-1].t} · ${ref.length}根`
+    : '—';
+
+  try{
+    fourChart.timeScale().applyOptions({timeVisible:isMin});
+    fourSub.timeScale().applyOptions({timeVisible:isMin});
+  }catch(e){}
+  const full={from:0,to:Math.max(0,ref.length-1)};
+  if(o.resetView||!keep){
+    try{fourChart.timeScale().setVisibleLogicalRange(full);}catch(e){}
+    try{fourSub.timeScale().setVisibleLogicalRange(full);}catch(e){}
+    fourViewRange=null;
+  }else{
+    try{fourChart.timeScale().setVisibleLogicalRange(keep);}catch(e){}
+    try{fourSub.timeScale().setVisibleLogicalRange(keep);}catch(e){}
+  }
+  if(o.resetView){
+    // setData 后 LWC 会在下一帧重算 barSpacing，稍晚再锁回全区间
+    setTimeout(()=>{
+      try{fourChart.timeScale().setVisibleLogicalRange(full);}catch(e){}
+      try{fourSub.timeScale().setVisibleLogicalRange(full);}catch(e){}
+    },260);
+  }
+}
+
+async function loadFour(){
+  try{
+    ensureFourChart();
+    const codes=FOUR.map(x=>x.code);
+    const q=await fetchQuotes([SH_CODE,...codes]);
+    fourQuotes=q; updateFourTop(q);
+    if(fourPeriod==='min'){
+      const arr=await Promise.all(codes.map(c=>fetchMinutes(c)));
+      const out={};
+      codes.forEach((c,i)=>{out[c]=arr[i].rows.map(r=>({t:r.t,label:r.label,o:r.c,h:r.c,l:r.c,c:r.c}));});
+      fourBars=out; fourSrcName='腾讯分时';
+    }else{
+      const r=await fetchKGroup(codes,fourPeriod);
+      fourBars=r.data; fourSrcName=r.src;
+    }
+    $('fourSrc').textContent=fourSrcName;
+    renderFour({resetView:true});
+  }catch(e){
+    $('fourDot').classList.add('off');
+    $('fourLive').textContent='四大指数加载失败';
+    $('fourLive').title=String((e&&e.message)||e);
+  }
+}
+
+function refreshFourLast(q){
+  const isMin=fourPeriod==='min', isCmp=fourView==='compare';
+  if(isCmp){
+    FOUR.forEach((x,i)=>{
+      const bars=fourBars[x.code],v=q[x.code];
+      if(!bars||!bars.length||!v)return;
+      const last=bars[bars.length-1]; last.c=v.price;
+      try{fLines[i].update({time:last.t,value:v.price/fourBase(x.code,bars)});}catch(e){}
+    });
+  }else{
+    const bars=fourBars[fourPick],v=q[fourPick];
+    if(!bars||!bars.length||!v)return;
+    const last=bars[bars.length-1]; last.c=v.price;
+    if(isMin){
+      try{fSingle.update({time:last.t,value:v.price});}catch(e){}
+    }else{
+      last.h=Math.max(last.h,last.o,v.price); last.l=Math.min(last.l,last.o,v.price);
+      try{fCandle.update({time:last.t,open:last.o,high:last.h,low:last.l,close:last.c});}catch(e){}
+      const closes=bars.map(b=>b.c),n=20,st=Math.max(0,closes.length-n);
+      let s=0;for(let i=st;i<closes.length;i++)s+=closes[i];
+      try{fMA.update({time:last.t,value:s/Math.min(n,closes.length)});}catch(e){}
+      const e12=ema(closes,12),e26=ema(closes,26);
+      const dif=closes.map((_,i)=>e12[i]-e26[i]);
+      const dea=ema(dif,9);
+      const hist=dif.map((d,i)=>2*(d-dea[i]));
+      fourMacd={hist,idx:new Map(bars.map((b,i)=>[b.t,i]))};
+      const i=closes.length-1;
+      try{fHist.update({time:last.t,value:hist[i],color:hist[i]>=0?'#f0475e':'#12b886'});}catch(e){}
+      try{fDif.update({time:last.t,value:dif[i]});}catch(e){}
+      try{fDea.update({time:last.t,value:dea[i]});}catch(e){}
+    }
+  }
+  $('fourDot').classList.remove('off');
+  $('fourLive').textContent='实时 · '+new Date().toLocaleTimeString('zh-CN',{hour12:false});
+}
+
+function destroyFourChart(){
+  if(fourChart){try{fourChart.remove();}catch(e){} fourChart=null;}
+  if(fourSub){try{fourSub.remove();}catch(e){} fourSub=null;}
+  $('fourChart').innerHTML=''; $('fourSub').innerHTML='';
+  fCandle=fSingle=fMA=fHist=fDif=fDea=null; fLines=null;
+  fourViewRange=null; fourLastFrom=fourLastTo=null; fourLastXMain=fourLastXSub=null;
+}
+
+function ensureFourChart(){
+  // 1) 必须在容器可见后再创建 chart：隐藏容器尺寸为 0，LWC 初始化后 resize 也恢复不了
+  // 2) K线(time=yyyy-mm-dd) 与分时(time=UTCTimestamp) 时间类型不同，切换周期必须重建实例，
+  //    否则 timeScale 残留旧日期刻度，新曲线画不出来
+  if(fourChart&&fourChartPeriod===fourPeriod&&$('fourChart').offsetParent!==null) return;
+  destroyFourChart();
+  initFourChart();
+  fourChartPeriod=fourPeriod;
+}
+
+function switchView(v){
+  currentView=v;
+  document.querySelectorAll('#modenav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  $('viewSynth').classList.toggle('hide',v!=='synth');
+  $('viewFour').classList.toggle('hide',v!=='four');
+  $('aside').classList.toggle('hide',v==='four');
+  requestAnimationFrame(()=>{
+    try{chart.resize();sub.resize();}catch(e){}
+    if(v==='four'){
+      ensureFourChart();
+      syncFourSize();
+      if(!Object.keys(fourBars).length) loadFour();
+      else renderFour();
+    }else{
+      syncSynthSize();
+    }
+  });
+  syncUrl();
 }
 
 /* ================= 实时 ================= */
@@ -687,11 +1052,6 @@ function refreshLastBar(cur,ac,bc){
 
   // 2) 主图
   try{ sC.update({time:last.t,open:+last.o,high:+last.h,low:+last.l,close:+last.c}); }catch(e){}
-  if(sA&&sB){
-    const a0=lastBars[0].ac,b0=lastBars[0].bc;
-    try{ sA.update({time:last.t,value:last.ac/a0*100}); }catch(e){}
-    try{ sB.update({time:last.t,value:last.bc/b0*100}); }catch(e){}
-  }
 
   // 3) MA20 末根
   const closes=lastBars.map(b=>b.c);
@@ -715,7 +1075,9 @@ function refreshLastBar(cur,ac,bc){
 
 async function tick(){
   try{
-    const q=await fetchQuotes([A.code,B.code]);
+    const q=await fetchQuotes([A.code,B.code,SH_CODE,...FOUR.map(x=>x.code)]);
+    fourQuotes=q; updateFourTop(q);
+    if(currentView==='four') refreshFourLast(q);
     const a=q[A.code],b=q[B.code];
     if(!a||!b) throw 0;
     $('lblA').textContent=a.name; $('lblB').textContent=b.name;
@@ -886,6 +1248,7 @@ function syncUrl(){
   if(na) q.set('na',na); if(nb) q.set('nb',nb);
   q.set('m',mode); q.set('p',period);
   if(!$('align').checked) q.set('align','0');
+  if(currentView==='four') q.set('v','four');
   history.replaceState(null,'','?'+q.toString());
 }
 
@@ -916,15 +1279,23 @@ $('mode').onchange=()=>load();
 $('align').onchange=()=>load();
 $('period').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   document.querySelectorAll('#period button').forEach(x=>x.classList.toggle('on',x===b));load();};
-$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;
-  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
-  tab=b.dataset.t;
-  $('chart').parentElement.classList.toggle('hide',tab==='table');
-  $('subWrap').classList.toggle('hide',tab!=='kline');
-  $('tblWrap').classList.toggle('hide',tab!=='table');
-  // 切 tab 不重置缩放；图表从隐藏恢复后需要重新测量尺寸
-  requestAnimationFrame(()=>{ try{chart.resize();}catch(e){} try{sub.resize();}catch(e){} });
-  render();};
+/* ---- 四大指数交互 ---- */
+$('modenav').onclick=e=>{const b=e.target.closest('button');if(!b)return;switchView(b.dataset.v);};
+$('fourPeriod').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  document.querySelectorAll('#fourPeriod button').forEach(x=>x.classList.toggle('on',x===b));
+  fourPeriod=b.dataset.p; loadFour();};
+$('fourView').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  document.querySelectorAll('#fourView button').forEach(x=>x.classList.toggle('on',x===b));
+  fourView=b.dataset.v;
+  $('fourPickGrp').classList.toggle('hide',fourView==='compare');
+  $('fourScaleGrp').classList.toggle('hide',fourView!=='compare');
+  fourViewRange=null; renderFour({resetView:true});};
+$('fourPick').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  document.querySelectorAll('#fourPick button').forEach(x=>x.classList.toggle('on',x===b));
+  fourPick=b.dataset.c; fourViewRange=null; renderFour({resetView:true});};
+$('fourScale').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  document.querySelectorAll('#fourScale button').forEach(x=>x.classList.toggle('on',x===b));
+  fourScale=b.dataset.s; renderFour({resetView:true});};
 $('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'继续':'暂停';};
 $('csv').onclick=()=>{
   if(!lastBars.length)return;
@@ -954,6 +1325,7 @@ $('copy').onclick=()=>{
     if(pb){document.querySelectorAll('#period button').forEach(x=>x.classList.toggle('on',x===pb));}
   }
   if(q.get('align')!==null) $('align').checked=q.get('align')!=='0';
+  if(q.get('v')==='four') currentView='four';
 
   // 2) 预设组合（内置 + 用户自存）
   const p=await (await fetch('./presets.json')).json();
@@ -971,6 +1343,8 @@ $('copy').onclick=()=>{
     $('presets').appendChild(d);
   });
   await load();
+  if(currentView==='four') switchView('four');
+  window.addEventListener('resize',()=>{syncSynthSize();syncFourSize();});
   timer=setInterval(()=>{if(!paused)tick();},3000);
 })();
 </script>
