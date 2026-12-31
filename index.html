@@ -1098,14 +1098,16 @@ async function tick(){
     // 实时刷新 K 线末根 + MACD 末根
     refreshLastBar(cur,a.price,b.price);
 
+    const delta=(cur!=null&&prevC!=null)?(cur-prevC):null;
+    const deltaHtml=delta!=null?`<small style="color:inherit;font-weight:400;margin-left:6px">${sign(delta)} 点</small>`:'';
     if(mode==='norm'){
       // 归一化差的天然口径就是「百分点差」，直接给，不做二次百分比
       const pctDiff=(a.chgp-b.chgp);
-      $('vChg').innerHTML=`<span class="${cls(pctDiff)}">${sign(pctDiff)}%</span>`;
+      $('vChg').innerHTML=`<span class="${cls(pctDiff)}">${sign(pctDiff)}%${deltaHtml}</span>`;
       $('vChg').title=`A ${sign(a.chgp)}% − B ${sign(b.chgp)}%`;
     }else if(cur!=null&&prevC!=null&&prevC!==0){
       const ch=(cur-prevC)/Math.abs(prevC)*100;
-      $('vChg').innerHTML=`<span class="${cls(ch)}">${sign(ch)}%</span>`;
+      $('vChg').innerHTML=`<span class="${cls(ch)}">${sign(ch)}%${deltaHtml}</span>`;
     }else $('vChg').textContent='—';
     $('dot').classList.remove('off');
     $('liveTxt').textContent='实时 · '+new Date().toLocaleTimeString('zh-CN',{hour12:false});
